@@ -101,3 +101,25 @@ it('omits filters and actions keys when they are empty', function () {
         ->and($envelope->meta)->not->toBeNull()
         ->and($envelope->columns)->toBeArray();
 });
+
+it('exposes only the declared path of a dotted relation column', function () {
+    $dish = (new Dish(['id' => 1, 'name' => 'Pastel']))
+        ->setRelation('chef', new Dish(['name' => 'Ana', 'price' => 99.0, 'in_stock' => false]));
+
+    $context = new ArrayGridContext(
+        state: State::fromArray([
+            'primaryKey' => 'id',
+            'tableName' => 'dishes',
+            'setUp' => ['footer' => ['perPage' => 5, 'pageName' => 'page']],
+        ]),
+        datasourceResolver: fn () => collect([$dish]),
+        fields: (new Fields())->add('id')->add('chef_name', fn ($row) => $row->chef->name),
+        columns: [Column::make('Chef', 'chef_name', 'chef.name')],
+    );
+
+    $row = Response::make($context)->envelope()->data[0];
+
+    expect($row['chef'])->toBe(['name' => 'Ana'])
+        ->and($row['chef_name'])->toBe('Ana')
+        ->and($row)->not->toHaveKey('name');
+});

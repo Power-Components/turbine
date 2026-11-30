@@ -6,7 +6,7 @@ use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Pagination\{AbstractPaginator, LengthAwarePaginator};
-use Illuminate\Support\Collection;
+use Illuminate\Support\{Arr, Collection};
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\ProcessDataSource;
 use PowerComponents\Turbine\Response\{ColumnSchema, FilterSchema, GridResponse, MetaResponse, PaginationResponse, SortResponse};
@@ -140,11 +140,28 @@ final readonly class Response
 
         $allowed = $this->allowedOutputFields();
 
-        if ($allowed !== null) {
-            $data = array_intersect_key($data, $allowed);
+        if ($allowed === null) {
+            return $data;
         }
 
-        return $data;
+        $out = array_intersect_key($data, $allowed);
+        $missing = new \stdClass();
+
+        // A dotted column ("author.name") exposes only that nested path, never
+        // the whole related record it lives in.
+        foreach (array_keys($allowed) as $path) {
+            if (! str_contains($path, '.') || array_key_exists($path, $data)) {
+                continue;
+            }
+
+            $value = data_get($data, $path, $missing);
+
+            if ($value !== $missing) {
+                Arr::set($out, $path, $value);
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -175,10 +192,6 @@ final readonly class Response
 
                 if (is_string($value) && $value !== '') {
                     $allowed[$value] = true;
-
-                    if (str_contains($value, '.')) {
-                        $allowed[explode('.', $value)[0]] = true;
-                    }
                 }
             }
         }
