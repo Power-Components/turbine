@@ -7,6 +7,14 @@ use Illuminate\Http\Request;
 final readonly class State
 {
     /**
+     * Keys a client may set. Everything else (tableName, primaryKey,
+     * supportModel, paginateRaw, isExporting, ...) is server configuration.
+     *
+     * @var list<string>
+     */
+    public const array CLIENT_KEYS = ['search', 'sortField', 'sortDirection', 'multiSort', 'sortArray', 'filters', 'filterBuilder'];
+
+    /**
      * @param  array<string, string>  $sortArray
      * @param  array<string, mixed>  $filters
      * @param  array<string, mixed>  $filterBuilder
