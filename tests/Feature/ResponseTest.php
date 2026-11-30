@@ -4,6 +4,7 @@ namespace PowerComponents\Turbine\Tests\Feature;
 
 use PowerComponents\Turbine\{Button, Column, Fields, Response};
 use PowerComponents\Turbine\Components\Filters\FilterInputText;
+use PowerComponents\Turbine\Components\Rules\RuleActions;
 use PowerComponents\Turbine\Support\State\{ArrayGridContext, State};
 use PowerComponents\Turbine\Tests\Fixtures\Models\Dish;
 
@@ -122,4 +123,32 @@ it('exposes only the declared path of a dotted relation column', function () {
     expect($row['chef'])->toBe(['name' => 'Ana'])
         ->and($row['chef_name'])->toBe('Ana')
         ->and($row)->not->toHaveKey('name');
+});
+
+it('omits actions denied by can and strips the payload of hidden ones', function () {
+    $context = new ArrayGridContext(
+        state: State::fromArray([
+            'primaryKey' => 'id',
+            'tableName' => 'dishes',
+            'setUp' => ['footer' => ['perPage' => 5, 'pageName' => 'page']],
+        ]),
+        datasourceResolver: fn () => Dish::query(),
+        fields: (new Fields())->add('id'),
+        columns: [Column::make('Id', 'id')],
+        actionsResolver: fn ($row) => [
+            Button::add('delete')->slot('Delete')
+                ->can(fn ($r) => (int) $r->id !== 1)
+                ->dispatch('deleteDish', ['id' => (int) $row->id]),
+            Button::add('edit')->slot('Edit')->dispatch('editDish', ['id' => (int) $row->id]),
+        ],
+        actionRulesResolver: fn ($row) => [
+            (new RuleActions('edit'))->when(fn ($r) => (int) $r->id === 1)->hide(),
+        ],
+    );
+
+    $actions = Response::make($context)->envelope()->actions;
+
+    expect(array_column(array_map(fn ($a) => $a->all(), $actions['1']), 'id'))->toBe(['edit'])
+        ->and($actions['1'][0]->all())->toMatchArray(['visible' => false, 'attributes' => []])
+        ->and($actions['2'][1]->all()['attributes']['event'])->toMatchArray(['event' => 'editDish', 'params' => ['id' => 2]]);
 });
