@@ -34,6 +34,14 @@ class ActionsResolver
                 continue;
             }
 
+            // `can` is authorization: a denied action must not reach the client
+            // at all, not even its event payload or link.
+            $can = $button->can;
+
+            if (! ($can instanceof Closure ? $can($row) : $can)) {
+                continue;
+            }
+
             $descriptors[] = $this->createDescriptor(
                 $this->describe($button, $row, $rules),
             );
@@ -73,8 +81,7 @@ class ActionsResolver
     /** @param  list<BaseRule>  $rules */
     protected function describe(Button $button, object $row, array $rules): DescriptorData
     {
-        $can = $button->can;
-        $visible = $can instanceof Closure ? (bool) $can($row) : (bool) $can;
+        $visible = true;
 
         $attributes = $button->attributes;
         $label = $button->slot;
@@ -107,6 +114,12 @@ class ActionsResolver
 
         if ($button->eventMeta !== []) {
             $attributes['event'] = $button->eventMeta;
+        }
+
+        // A hidden action keeps its slot so the UI stays stable, but carries no
+        // payload (event params, links, ids) that the viewer cannot use.
+        if (! $visible) {
+            $attributes = [];
         }
 
         return new DescriptorData(

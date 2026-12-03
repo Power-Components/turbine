@@ -2,6 +2,7 @@
 
 namespace PowerComponents\Turbine\Tests\Feature;
 
+use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use PowerComponents\Turbine\{Button, Column, Fields, Turbine};
 use PowerComponents\Turbine\Components\Filters\FilterInputText;
@@ -179,4 +180,22 @@ describe('Turbine builder', function () {
             ->and($response->meta->setup['exportable'])
             ->toMatchArray(['name' => 'exportable', 'type' => ['csv']]);
     });
+});
+
+it('ignores server-only state keys sent in the request', function () {
+    $request = Request::create('/grid', 'GET', ['turbine' => [
+        'search' => 'Pastel',
+        'supportModel' => false,
+        'paginateRaw' => true,
+        'isExporting' => true,
+        'ignoreTablePrefix' => false,
+    ]]);
+
+    $state = turbineGrid()->fromRequest($request)->context()->state();
+
+    expect($state->search)->toBe('Pastel')
+        ->and($state->supportModel)->toBeTrue()
+        ->and($state->paginateRaw)->toBeFalse()
+        ->and($state->isExporting)->toBeFalse()
+        ->and($state->ignoreTablePrefix)->toBeTrue();
 });

@@ -5,6 +5,7 @@ namespace PowerComponents\Turbine;
 use Closure;
 use Illuminate\Http\{JsonResponse, Request};
 use Illuminate\Pagination\AbstractPaginator;
+use Illuminate\Support\Arr;
 use PowerComponents\Turbine\Components\Filters\FilterBase;
 use PowerComponents\Turbine\Components\SetUp\{Cache, Detail, Exportable, FilterBuilder, Footer, Header, Responsive};
 use PowerComponents\Turbine\Contracts\DataSourceProcessor;
@@ -235,7 +236,7 @@ final class Turbine
         }
 
         /** @var array<string, mixed> $nested */
-        $nested = (array) ($request->input($key) ?? []);
+        $nested = Arr::only((array) ($request->input($key) ?? []), State::CLIENT_KEYS);
 
         $this->requestState = array_merge($flat, $nested);
 
