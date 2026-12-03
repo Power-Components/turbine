@@ -3,6 +3,7 @@
 namespace PowerComponents\Turbine\Support\State;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 final readonly class State
 {
@@ -138,6 +139,17 @@ final readonly class State
 
     public static function fromRequest(Request $request, string $key = 'turbine'): self
     {
+        return self::fromArray(self::requestPayload($request, $key));
+    }
+
+    /**
+     * The client-controlled part of the state, read from the request. Only
+     * CLIENT_KEYS pass; server configuration must never come from the client.
+     *
+     * @return array<string, mixed>
+     */
+    public static function requestPayload(Request $request, string $key = 'turbine'): array
+    {
         $flatKeys = ['search', 'sortField', 'sortDirection', 'filters', 'sortArray', 'filterBuilder'];
         $flat = [];
         foreach ($flatKeys as $flatKey) {
@@ -147,8 +159,8 @@ final readonly class State
         }
 
         /** @var array<string, mixed> $nested */
-        $nested = (array) ($request->input($key) ?? []);
+        $nested = Arr::only((array) ($request->input($key) ?? []), self::CLIENT_KEYS);
 
-        return self::fromArray(array_merge($flat, $nested));
+        return array_merge($flat, $nested);
     }
 }

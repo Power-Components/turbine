@@ -5,7 +5,6 @@ namespace PowerComponents\Turbine;
 use Closure;
 use Illuminate\Http\{JsonResponse, Request};
 use Illuminate\Pagination\AbstractPaginator;
-use Illuminate\Support\Arr;
 use PowerComponents\Turbine\Components\Filters\FilterBase;
 use PowerComponents\Turbine\Components\SetUp\{Cache, Detail, Exportable, FilterBuilder, Footer, Header, Responsive};
 use PowerComponents\Turbine\Contracts\DataSourceProcessor;
@@ -227,18 +226,7 @@ final class Turbine
 
     public function fromRequest(Request $request, string $key = 'turbine'): self
     {
-        $flatKeys = ['search', 'sortField', 'sortDirection', 'filters', 'sortArray', 'filterBuilder'];
-        $flat = [];
-        foreach ($flatKeys as $flatKey) {
-            if ($request->has($flatKey)) {
-                $flat[$flatKey] = $request->input($flatKey);
-            }
-        }
-
-        /** @var array<string, mixed> $nested */
-        $nested = Arr::only((array) ($request->input($key) ?? []), State::CLIENT_KEYS);
-
-        $this->requestState = array_merge($flat, $nested);
+        $this->requestState = State::requestPayload($request, $key);
 
         return $this;
     }
