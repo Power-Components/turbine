@@ -70,8 +70,36 @@ it('creates State from Request object', function () {
 
     expect($state->search)->toBe('phone')
         ->and($state->sortField)->toBe('created_at')
-        ->and($state->tableName)->toBe('products')
+        ->and($state->tableName)->toBe('')
         ->and($state->filters)->toBe(['category' => 'tech']);
+});
+
+it('ignores server-only keys in State::fromRequest', function () {
+    $request = Request::create('/grid', 'GET', ['turbine' => [
+        'search' => 'phone',
+        'primaryKey' => 'password',
+        'primaryKeyAlias' => 'api_token',
+        'tableName' => 'users',
+        'setUp' => ['footer' => ['perPage' => 1000]],
+        'columns' => [['field' => 'secret', 'hidden' => false]],
+        'supportModel' => false,
+        'paginateRaw' => true,
+        'isExporting' => true,
+        'ignoreTablePrefix' => false,
+    ]]);
+
+    $state = State::fromRequest($request);
+
+    expect($state->search)->toBe('phone')
+        ->and($state->primaryKey)->toBe('id')
+        ->and($state->primaryKeyAlias)->toBeNull()
+        ->and($state->tableName)->toBe('')
+        ->and($state->setUp)->toBe([])
+        ->and($state->columns)->toBe([])
+        ->and($state->supportModel)->toBeTrue()
+        ->and($state->paginateRaw)->toBeFalse()
+        ->and($state->isExporting)->toBeFalse()
+        ->and($state->ignoreTablePrefix)->toBeTrue();
 });
 
 it('interacts with ArrayGridContext methods', function () {

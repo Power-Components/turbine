@@ -2,6 +2,7 @@
 
 namespace PowerComponents\Turbine\Tests\Feature;
 
+use Illuminate\Http\Request;
 use PowerComponents\Turbine\{Button, Column, Fields, Response};
 use PowerComponents\Turbine\Components\Filters\FilterInputText;
 use PowerComponents\Turbine\Components\Rules\RuleActions;
@@ -151,4 +152,23 @@ it('omits actions denied by can and strips the payload of hidden ones', function
     expect(array_column(array_map(fn ($a) => $a->all(), $actions['1']), 'id'))->toBe(['edit'])
         ->and($actions['1'][0]->all())->toMatchArray(['visible' => false, 'attributes' => []])
         ->and($actions['2'][1]->all()['attributes']['event'])->toMatchArray(['event' => 'editDish', 'params' => ['id' => 2]]);
+});
+
+it('does not let the request widen the output via primaryKey on the low-level API', function () {
+    $request = Request::create('/grid', 'GET', ['turbine' => [
+        'primaryKey' => 'price',
+        'primaryKeyAlias' => 'in_stock',
+        'columns' => [],
+    ]]);
+
+    $context = new ArrayGridContext(
+        state: State::fromRequest($request),
+        datasourceResolver: fn () => Dish::query(),
+        fields: (new Fields())->add('id')->add('name'),
+        columns: [Column::make('Name', 'name')->searchable()],
+    );
+
+    $row = Response::make($context)->envelope()->data[0];
+
+    expect(array_keys($row))->toEqualCanonicalizing(['id', 'name']);
 });
