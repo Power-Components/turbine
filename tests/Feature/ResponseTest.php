@@ -49,7 +49,7 @@ it('builds a JSON envelope with data, meta, columns and filters', function () {
         ->and($envelope->meta->sort->field)->toBe('id')
         ->and($envelope->columns)->toHaveCount(2)
         ->and($envelope->columns[0]->all())->toMatchArray(['field' => 'id', 'sortable' => true, 'searchable' => false])
-        ->and($envelope->columns[1]->all())->toMatchArray(['field' => 'name', 'searchable' => true])
+        ->and($envelope->columns[1]->all())->toMatchArray(['field' => 'name', 'searchable' => true, 'sticky' => null])
         ->and($envelope->filters[0]->key)->toBe('input_text')
         ->and($envelope->filters[0]->field)->toBe('name');
 });
@@ -171,4 +171,13 @@ it('does not let the request widen the output via primaryKey on the low-level AP
     $row = Response::make($context)->envelope()->data[0];
 
     expect(array_keys($row))->toEqualCanonicalizing(['id', 'name']);
+});
+
+it('exposes sticky columns in the column schema', function () {
+    $context = responseContext();
+    $context->declaredColumns()[0]->sticky();
+    $context->declaredColumns()[1]->sticky('right');
+
+    expect(Response::make($context)->envelope()->columns[0]->all())->toMatchArray(['field' => 'id', 'sticky' => 'left'])
+        ->and(Response::make($context)->envelope()->columns[1]->all())->toMatchArray(['field' => 'name', 'sticky' => 'right']);
 });
