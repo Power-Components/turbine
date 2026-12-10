@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 class Number extends BuilderBase
 {
     /**
-     * @param  int|array{start?: string|int|float, end?: string|int|float}|string|null  $values
+     * @param  int|array{start?: string|int|float, end?: string|int|float, startExclusive?: bool, endExclusive?: bool}|string|null  $values
      * @param  Builder<Model>|QueryBuilder  $builder
      */
     public function builder(Builder|QueryBuilder $builder, string $field, int|array|string|null $values): void
@@ -26,17 +26,19 @@ class Number extends BuilderBase
         $start = $this->parseNumber($values['start'] ?? null);
         $end = $this->parseNumber($values['end'] ?? null);
 
+        [$above, $below] = $this->boundOperators($values);
+
         if (! is_null($start) && is_null($end)) {
-            $builder->where($field, '>=', $start);
+            $builder->where($field, $above, $start);
         } elseif (is_null($start) && ! is_null($end)) {
-            $builder->where($field, '<=', $end);
+            $builder->where($field, $below, $end);
         } elseif (! is_null($start) && ! is_null($end)) {
             $builder->whereBetween($field, [$start, $end]);
         }
     }
 
     /**
-     * @param  int|array{start?: string|int|float, end?: string|int|float}|string|null  $values
+     * @param  int|array{start?: string|int|float, end?: string|int|float, startExclusive?: bool, endExclusive?: bool}|string|null  $values
      * @param  Collection<int, mixed>  $collection
      * @return Collection<int, mixed>
      */
@@ -51,12 +53,14 @@ class Number extends BuilderBase
         $start = $this->parseNumber($values['start'] ?? null);
         $end = $this->parseNumber($values['end'] ?? null);
 
+        [$above, $below] = $this->boundOperators($values);
+
         if (! is_null($start) && is_null($end)) {
-            return $collection->where($field, '>=', $start);
+            return $collection->where($field, $above, $start);
         }
 
         if (is_null($start) && ! is_null($end)) {
-            return $collection->where($field, '<=', $end);
+            return $collection->where($field, $below, $end);
         }
 
         if (! is_null($start) && ! is_null($end)) {
@@ -64,6 +68,19 @@ class Number extends BuilderBase
         }
 
         return $collection;
+    }
+
+    /**
+     * `>`/`<` instead of `>=`/`<=` for an open bound flagged exclusive (power search).
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function boundOperators(mixed $values): array
+    {
+        return [
+            data_get($values, 'startExclusive') === true ? '>' : '>=',
+            data_get($values, 'endExclusive') === true ? '<' : '<=',
+        ];
     }
 
     /**
