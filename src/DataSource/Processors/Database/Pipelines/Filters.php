@@ -8,6 +8,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\Processors\Database\Handlers\{FilterHandler, SearchHandlerContract};
 use PowerComponents\Turbine\Plugins\FilterBuilder\FilterBuilderHandler;
+use PowerComponents\Turbine\Support\PowerSearch;
 
 class Filters
 {
@@ -20,6 +21,7 @@ class Filters
             'component' => $this->component,
         ])->apply($query);
         (new FilterHandler($this->component))->apply($query);
+        PowerSearch::for($this->component)->apply($this->component, $query);
 
         $filterBuilder = new FilterBuilderHandler($this->component);
 

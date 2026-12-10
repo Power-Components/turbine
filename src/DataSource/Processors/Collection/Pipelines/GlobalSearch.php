@@ -5,6 +5,7 @@ namespace PowerComponents\Turbine\DataSource\Processors\Collection\Pipelines;
 use Closure;
 use Illuminate\Support\{Collection, Str};
 use PowerComponents\Turbine\Contracts\Context;
+use PowerComponents\Turbine\Support\PowerSearch;
 
 final class GlobalSearch
 {
@@ -16,7 +17,9 @@ final class GlobalSearch
      */
     public function handle(Collection $collection, Closure $next): Collection
     {
-        if (blank($this->component->state()->search)) {
+        $term = PowerSearch::for($this->component)->text;
+
+        if (blank($term)) {
             return $next($collection);
         }
 
@@ -29,17 +32,17 @@ final class GlobalSearch
             return $next($collection);
         }
 
-        $results = $collection->filter(function ($row) use ($searchableColumns) {
+        $results = $collection->filter(function ($row) use ($searchableColumns, $term) {
             $row = (object) $row;
 
-            return $searchableColumns->contains(function (mixed $column) use ($row) {
+            return $searchableColumns->contains(function (mixed $column) use ($row, $term) {
                 /** @var string $field */
                 $field = data_get($column, 'dataField', data_get($column, 'field'));
                 /** @var string $value */
                 $value = data_get($row, $field);
 
                 /** @var string $search */
-                $search = trim(strtolower(htmlspecialchars(strval($this->component->state()->search), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+                $search = trim(strtolower(htmlspecialchars($term, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
 
                 $search = $this->getBeforeSearchMethod($field, $search);
 
