@@ -282,6 +282,7 @@ final readonly class Response
                 sortable: (bool) data_get($column, 'sortable'),
                 searchable: (bool) data_get($column, 'searchable'),
                 hidden: (bool) data_get($column, 'hidden'),
+                sticky: in_array(data_get($column, 'sticky'), ['left', 'right'], true) ? data_get($column, 'sticky') : null,
             );
         }
 

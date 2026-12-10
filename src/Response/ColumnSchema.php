@@ -10,6 +10,7 @@ final readonly class ColumnSchema implements \JsonSerializable
         public bool $sortable,
         public bool $searchable,
         public bool $hidden,
+        public ?string $sticky = null,
     ) {}
 
     /** @return array<string, mixed> */
@@ -21,6 +22,7 @@ final readonly class ColumnSchema implements \JsonSerializable
             'sortable' => $this->sortable,
             'searchable' => $this->searchable,
             'hidden' => $this->hidden,
+            'sticky' => $this->sticky,
         ];
     }
 

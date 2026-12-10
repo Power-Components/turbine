@@ -107,3 +107,10 @@ it('sets the header display order on a Button', function () {
     expect($button->order)->toBe(2)
         ->and(Button::add('other')->order)->toBeNull();
 });
+
+it('pins sticky columns left, action columns right, or the given side', function () {
+    expect(Column::make('Name', 'name')->sticky()->sticky)->toBe('left')
+        ->and(Column::action('Action')->sticky()->sticky)->toBe('right')
+        ->and(Column::make('Total', 'total')->sticky('right')->sticky)->toBe('right')
+        ->and(Column::make('Name', 'name')->sticky()->sticky(false)->sticky)->toBeNull();
+});

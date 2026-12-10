@@ -55,6 +55,9 @@ class Column implements Definition
 
     public bool $fixedOnResponsive = false;
 
+    /** 'left', 'right' or null */
+    public ?string $sticky = null;
+
     public bool $template = false;
 
     public string $contentClassField = '';
@@ -144,6 +147,21 @@ class Column implements Definition
     public function fixedOnResponsive(): static
     {
         $this->fixedOnResponsive = true;
+
+        return $this;
+    }
+
+    /**
+     * Keeps the column in view while the table scrolls horizontally, pinned to the 'left' or 'right'.
+     * Without a side, action columns pin to the right and every other column to the left; false unpins.
+     */
+    public function sticky(string|bool|null $side = null): static
+    {
+        $this->sticky = match (true) {
+            $side === false => null,
+            $side === 'left', $side === 'right' => $side,
+            default => $this->isAction ? 'right' : 'left',
+        };
 
         return $this;
     }
