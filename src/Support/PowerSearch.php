@@ -37,6 +37,9 @@ final readonly class PowerSearch
 
     private const string DATE_MAX = '9999-12-31 23:59:59';
 
+    // Each value adds a nested where to the query; tokens past this total stay free text.
+    private const int MAX_ATOMS = 20;
+
     /** @param  list<Condition>  $conditions */
     public function __construct(
         public string $text,
@@ -66,14 +69,16 @@ final readonly class PowerSearch
 
         $text = [];
         $conditions = [];
+        $atoms = 0;
 
         foreach ($matches[0] as $token) {
             $condition = self::condition($token, $keyed);
 
-            if ($condition === null) {
+            if ($condition === null || $atoms + count($condition['atoms']) > self::MAX_ATOMS) {
                 $text[] = $token;
             } else {
                 $conditions[] = $condition;
+                $atoms += count($condition['atoms']);
             }
         }
 
@@ -193,9 +198,15 @@ final readonly class PowerSearch
             [$start, $end] = explode('..', $value, 2);
             $atoms = self::range($filter, $start, $end);
         } elseif (! $quoted && $operator === '' && str_contains($value, ',')) {
+            $items = array_filter(explode(',', $value), fn (string $item) => $item !== '');
+
+            if (count($items) > self::MAX_ATOMS) {
+                return null;
+            }
+
             $atoms = [];
 
-            foreach (array_filter(explode(',', $value), fn (string $item) => $item !== '') as $item) {
+            foreach ($items as $item) {
                 $atom = self::atom($filter, '=', $item);
 
                 if ($atom === null) {

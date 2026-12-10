@@ -97,6 +97,18 @@ it('leaves unknown keys and values a type cannot express in the free text', func
         ->and(powerSearchNames('color:red'))->toBe([]);
 });
 
+it('caps the values it applies across all tokens', function () {
+    $list = fn (int $count) => 'price:'.implode(',', range(1, $count));
+
+    expect(PowerSearch::parse($list(21), powerSearchFilters())->conditions)->toBe([])
+        ->and(PowerSearch::parse($list(20), powerSearchFilters())->conditions[0]['atoms'])->toHaveCount(20);
+
+    $split = PowerSearch::parse($list(15).' '.$list(5).' price:>1', powerSearchFilters());
+
+    expect($split->conditions)->toHaveCount(2)
+        ->and($split->text)->toBe('price:>1');
+});
+
 it('binds hostile values instead of running them', function () {
     expect(powerSearchNames('name:"\' OR 1=1 --"'))->toBe([])
         ->and(powerSearchNames('-name:"x\'); DROP TABLE dishes; --"'))->toHaveCount(5)

@@ -330,6 +330,7 @@ Searching `ana status:active logins:>100 -name:test` finds active users with mor
 - Keys are case-insensitive and may contain letters, numbers, dots and underscores; `searchKey()` throws for anything else.
 - A date without a time covers its whole day (`created:2026-01-10` matches the full day).
 - A token with an unknown key, or a value the filter type cannot express (`status:>1`), stays in the free text.
+- One search applies at most 20 values across all its tokens (`key:a,b` counts two); a token past that limit stays in the free text.
 - Examples are optional: without them Turbine derives two per type. Each `FilterSchema` carries `searchKey` and `searchExamples` so a front-end can render a help panel.
 - Works on Eloquent, Query Builder and Collection datasources. Scout sends the whole term to the engine as before.
 
