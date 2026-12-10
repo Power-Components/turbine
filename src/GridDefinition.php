@@ -3,7 +3,7 @@
 namespace PowerComponents\Turbine;
 
 use Illuminate\Http\{JsonResponse, Request};
-use Illuminate\Pagination\AbstractPaginator;
+use Illuminate\Pagination\{AbstractCursorPaginator, AbstractPaginator};
 use PowerComponents\Turbine\Components\Filters\FilterBase;
 use PowerComponents\Turbine\Contracts\{Context, GridSchema};
 use PowerComponents\Turbine\Response\GridResponse;
@@ -110,9 +110,9 @@ abstract class GridDefinition implements GridSchema
     }
 
     /**
-     * @return AbstractPaginator<int|string, array<string, mixed>>
+     * @return AbstractPaginator<int|string, array<string, mixed>>|AbstractCursorPaginator<int|string, array<string, mixed>>
      */
-    public function toPaginator(Request $request): AbstractPaginator
+    public function toPaginator(Request $request): AbstractPaginator|AbstractCursorPaginator
     {
         return $this->toTurbine()->fromRequest($request)->toPaginator();
     }

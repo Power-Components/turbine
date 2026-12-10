@@ -4,7 +4,7 @@ namespace PowerComponents\Turbine;
 
 use Closure;
 use Illuminate\Http\{JsonResponse, Request};
-use Illuminate\Pagination\AbstractPaginator;
+use Illuminate\Pagination\{AbstractCursorPaginator, AbstractPaginator};
 use PowerComponents\Turbine\Components\Filters\FilterBase;
 use PowerComponents\Turbine\Components\SetUp\{Cache, Detail, Exportable, FilterBuilder, Footer, Header, Responsive};
 use PowerComponents\Turbine\Contracts\DataSourceProcessor;
@@ -280,9 +280,9 @@ final class Turbine
     }
 
     /**
-     * @return AbstractPaginator<int|string, array<string, mixed>>
+     * @return AbstractPaginator<int|string, array<string, mixed>>|AbstractCursorPaginator<int|string, array<string, mixed>>
      */
-    public function toPaginator(): AbstractPaginator
+    public function toPaginator(): AbstractPaginator|AbstractCursorPaginator
     {
         return Response::make($this->context())->toPaginator();
     }

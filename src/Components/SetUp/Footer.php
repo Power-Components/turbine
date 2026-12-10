@@ -23,6 +23,8 @@ class Footer implements Definition
 
     public string $pageName = 'page';
 
+    public bool $cursorPagination = false;
+
     /** @param  list<int>  $perPageValues */
     public function showPerPage(int $perPage = 10, array $perPageValues = [10, 25, 50, 100, 0]): Footer
     {
@@ -53,6 +55,18 @@ class Footer implements Definition
     public function showRecordCount(string $mode = 'full'): Footer
     {
         $this->recordCount = $mode;
+
+        return $this;
+    }
+
+    /**
+     * Paginates by cursor: no COUNT query and no OFFSET, so deep pages stay fast on large tables.
+     * Only previous/next navigation; the primary key is appended as a tie-breaker to the sort.
+     * Collection and Scout datasources keep the regular pagination.
+     */
+    public function cursorPagination(bool $enabled = true): Footer
+    {
+        $this->cursorPagination = $enabled;
 
         return $this;
     }

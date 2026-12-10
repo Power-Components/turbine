@@ -5,7 +5,7 @@ namespace PowerComponents\Turbine;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Pagination\{AbstractPaginator, LengthAwarePaginator};
+use Illuminate\Pagination\{AbstractCursorPaginator, AbstractPaginator, LengthAwarePaginator};
 use Illuminate\Support\{Arr, Collection};
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\ProcessDataSource;
@@ -76,13 +76,13 @@ final readonly class Response
     }
 
     /**
-     * @return AbstractPaginator<int|string, array<string, mixed>>
+     * @return AbstractPaginator<int|string, array<string, mixed>>|AbstractCursorPaginator<int|string, array<string, mixed>>
      */
-    public function toPaginator(): AbstractPaginator
+    public function toPaginator(): AbstractPaginator|AbstractCursorPaginator
     {
         $results = ProcessDataSource::make($this->context)->get()['results'];
 
-        $paginator = $results instanceof AbstractPaginator
+        $paginator = $results instanceof AbstractPaginator || $results instanceof AbstractCursorPaginator
             ? $results
             : $this->wrapInPaginator($this->items($results));
 
@@ -105,7 +105,7 @@ final readonly class Response
      */
     private function items(mixed $results): Collection
     {
-        if ($results instanceof AbstractPaginator) {
+        if ($results instanceof AbstractPaginator || $results instanceof AbstractCursorPaginator) {
             /** @var Collection<int, mixed> $collection */
             $collection = $results->getCollection();
 
@@ -217,6 +217,15 @@ final readonly class Response
                 to: $results->lastItem(),
                 total: $results instanceof LengthAwarePaginator ? $results->total() : null,
                 lastPage: $results instanceof LengthAwarePaginator ? $results->lastPage() : null,
+            );
+        }
+
+        if ($results instanceof AbstractCursorPaginator) {
+            $pagination = new PaginationResponse(
+                currentPage: null,
+                perPage: $results->perPage(),
+                nextCursor: $results->nextCursor()?->encode(),
+                prevCursor: $results->previousCursor()?->encode(),
             );
         }
 

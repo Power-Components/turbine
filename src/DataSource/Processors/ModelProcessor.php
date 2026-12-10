@@ -2,7 +2,7 @@
 
 namespace PowerComponents\Turbine\DataSource\Processors;
 
-use Illuminate\Pagination\AbstractPaginator;
+use Illuminate\Pagination\{AbstractCursorPaginator, AbstractPaginator};
 use Illuminate\Pipeline\Pipeline;
 use PowerComponents\Turbine\DataSource\DataTransformer;
 use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines;
@@ -46,7 +46,7 @@ class ModelProcessor extends DataSourceBase
             ])
             ->thenReturn();
 
-        /** @var AbstractPaginator<int, mixed> $paginate */
+        /** @var AbstractPaginator<int, mixed>|AbstractCursorPaginator<int, mixed> $paginate */
         $collection = $paginate->getCollection();
 
         $dataTransformer = new DataTransformer($this->component);
