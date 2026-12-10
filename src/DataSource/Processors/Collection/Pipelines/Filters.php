@@ -8,7 +8,7 @@ use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\Builders\{Boolean, DatePicker, DateTimePicker, InputText, MultiSelect, Number, Select};
 use PowerComponents\Turbine\DataSource\Support\InputOperators;
 use PowerComponents\Turbine\Plugins\FilterBuilder\FilterBuilderHandler;
-use PowerComponents\Turbine\Support\{FilterBag, FilterValue};
+use PowerComponents\Turbine\Support\{FilterBag, FilterValue, PowerSearch};
 
 final class Filters
 {
@@ -22,6 +22,7 @@ final class Filters
      */
     public function handle(Collection $collection, Closure $next): Collection
     {
+        $collection = PowerSearch::for($this->component)->applyCollection($this->component, $collection);
         $filterBuilder = new FilterBuilderHandler($this->component);
         $filters = $this->component->state()->filters;
 

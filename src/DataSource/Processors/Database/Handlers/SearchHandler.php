@@ -9,7 +9,7 @@ use PowerComponents\Turbine\Column;
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines\ColumnRawQueries;
 use PowerComponents\Turbine\DataSource\Support\Sql;
-use PowerComponents\Turbine\Support\SchemaInspector;
+use PowerComponents\Turbine\Support\{PowerSearch, SchemaInspector};
 use stdClass;
 use Throwable;
 
@@ -23,7 +23,7 @@ class SearchHandler implements SearchHandlerContract
      * @return EloquentBuilder<Model>|QueryBuilder */
     public function apply(EloquentBuilder|QueryBuilder $query): EloquentBuilder|QueryBuilder
     {
-        $searchTerm = $this->component->state()->search;
+        $searchTerm = PowerSearch::for($this->component)->text;
 
         if ($searchTerm == '') {
             return $query;

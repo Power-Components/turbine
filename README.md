@@ -230,7 +230,7 @@ Grid state (search, sort, filters) is read from the `turbine` query parameter on
 | `PaginationResponse` | `currentPage`, `perPage`, `from`, `to`, `total`, `lastPage` |
 | `SortResponse` | `field`, `direction`, `multiSort`, `sortArray` |
 | `ColumnSchema` | `field`, `title`, `sortable`, `searchable`, `hidden` |
-| `FilterSchema` | `key`, `field`, `column`, `title` |
+| `FilterSchema` | `key`, `field`, `column`, `title`, `searchKey`, `searchExamples` |
 | `ActionDescriptor` | `id`, `label`, `icon`, `tag`, `visible`, `disabled`, `attributes` |
 
 Every DTO implements `JsonSerializable` and exposes `->all()` for array access.
@@ -302,6 +302,37 @@ new FilterSelect('status')->dataSource(UserStatusEnum::cases());
 // Custom query logic callback
 new FilterInputText('title')->builder(fn ($query, $value) => $query->whereRaw('LOWER(title) LIKE ?', ["%{$value}%"]));
 ```
+
+### Power Search
+
+Give a filter a search key and users can apply it straight from the search field. Tokens with a declared key run through that filter's own builder (custom `builder()` closures and relations included); the rest of the term stays a normal global search.
+
+```php
+->filters([
+    new FilterSelect('status')->dataSource(UserStatusEnum::cases())->searchKey('status'),
+    new FilterNumber('logins')->searchKey('logins'),
+    new FilterDatePicker('created_at')->searchKey('created'),
+    new FilterInputText('name')->searchKey('name', ['name:ana', '-name:"ana maria"']),
+])
+```
+
+Searching `ana status:active logins:>100 -name:test` finds active users with more than 100 logins whose name does not contain `test`, then searches `ana` in the searchable columns.
+
+| Syntax | Meaning | Filter types |
+|---|---|---|
+| `key:value` | Equals (input text: contains) | all |
+| `key:a,b` | Any of | all |
+| `key:>n` `key:>=n` `key:<n` `key:<=n` | Comparison | number, date, datetime |
+| `key:a..b`, `key:a..`, `key:..b` | Inclusive range, either side open | number, date, datetime |
+| `-key:value` | Exclude | all |
+| `key:"two words"` | Quoted value, read literally | all |
+
+- Keys are case-insensitive and may contain letters, numbers, dots and underscores; `searchKey()` throws for anything else.
+- A date without a time covers its whole day (`created:2026-01-10` matches the full day).
+- A token with an unknown key, or a value the filter type cannot express (`status:>1`), stays in the free text.
+- One search applies at most 20 values across all its tokens (`key:a,b` counts two); a token past that limit stays in the free text.
+- Examples are optional: without them Turbine derives two per type. Each `FilterSchema` carries `searchKey` and `searchExamples` so a front-end can render a help panel.
+- Works on Eloquent, Query Builder and Collection datasources. Scout sends the whole term to the engine as before.
 
 ## Datasources
 

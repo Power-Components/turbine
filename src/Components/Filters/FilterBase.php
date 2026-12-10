@@ -3,7 +3,9 @@
 namespace PowerComponents\Turbine\Components\Filters;
 
 use Closure;
+use InvalidArgumentException;
 use PowerComponents\Turbine\Contracts\Definition;
+use PowerComponents\Turbine\Support\PowerSearch;
 
 class FilterBase implements Definition
 {
@@ -26,6 +28,11 @@ class FilterBase implements Definition
     public mixed $defaultValue = null;
 
     public ?int $order = null;
+
+    public ?string $searchKey = null;
+
+    /** @var list<string> */
+    public array $searchExamples = [];
 
     public function __construct(
         public string $column,
@@ -80,6 +87,25 @@ class FilterBase implements Definition
     public function default(mixed $value): self
     {
         $this->defaultValue = $value;
+
+        return $this;
+    }
+
+    /**
+     * Lets users apply this filter from the search field (`key:value`, `key:>10`,
+     * `key:a..b`, `-key:value`). Examples feed the search help panel; omitted,
+     * they are derived from the filter type.
+     *
+     * @param  list<string>  $examples
+     */
+    public function searchKey(string $key, array $examples = []): static
+    {
+        if (! PowerSearch::isValidKey($key)) {
+            throw new InvalidArgumentException("Search key [$key] may only contain letters, numbers, dots and underscores.");
+        }
+
+        $this->searchKey = $key;
+        $this->searchExamples = $examples;
 
         return $this;
     }

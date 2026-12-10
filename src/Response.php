@@ -11,6 +11,7 @@ use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\ProcessDataSource;
 use PowerComponents\Turbine\Response\{ColumnSchema, FilterSchema, GridResponse, MetaResponse, PaginationResponse, SortResponse};
 use PowerComponents\Turbine\Support\Actions\ActionsResolver;
+use PowerComponents\Turbine\Support\PowerSearch;
 
 final readonly class Response
 {
@@ -306,6 +307,8 @@ final readonly class Response
                 field: $field,
                 column: $this->asString(data_get($filter, 'column')),
                 title: $this->asString(data_get($filter, 'title')),
+                searchKey: is_string($filter->searchKey) ? $filter->searchKey : null,
+                searchExamples: is_string($filter->searchKey) ? PowerSearch::examples($filter) : [],
             );
         }
 
