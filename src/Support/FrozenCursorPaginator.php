@@ -3,6 +3,7 @@
 namespace PowerComponents\Turbine\Support;
 
 use Illuminate\Pagination\{Cursor, CursorPaginator};
+use Illuminate\Support\Collection;
 
 /**
  * Laravel builds the next/previous cursor from the page items when asked. Grids replace those items
@@ -28,7 +29,9 @@ final class FrozenCursorPaginator extends CursorPaginator
         /** @var self<TKey, TValue> $frozen */
         $frozen = new self($paginator->items(), $paginator->perPage(), $paginator->cursor(), $paginator->getOptions());
         // The constructor reverses items of a "previous" cursor page; these are already in order.
-        $frozen->items = $paginator->getCollection();
+        /** @var Collection<TKey, TValue> $items */
+        $items = $paginator->getCollection();
+        $frozen->items = $items;
         $frozen->hasMore = $paginator->hasMorePages();
         $frozen->frozenNext = $paginator->nextCursor();
         $frozen->frozenPrevious = $paginator->previousCursor();
