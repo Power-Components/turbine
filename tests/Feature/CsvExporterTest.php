@@ -6,6 +6,7 @@ use Generator;
 use OpenSpout\Reader\CSV\{Options as CsvReaderOptions, Reader as CsvReader};
 use PowerComponents\Turbine\Components\SetUp\Exportable;
 use PowerComponents\Turbine\Export\Drivers\CsvExporter;
+use ReflectionClass;
 
 it('writes headers and streamed rows to CSV using default options', function () {
     $path = storage_path('test-csv-exporter-'.uniqid().'.csv');
@@ -55,9 +56,18 @@ it('respects custom csvSeparator, csvDelimiter, Exportable options, and empty ro
             $exportable,
         );
 
-        $readerOptions = new CsvReaderOptions();
-        $readerOptions->FIELD_DELIMITER = ';';
-        $readerOptions->FIELD_ENCLOSURE = "'";
+        $refClass = new ReflectionClass(CsvReaderOptions::class);
+        $constructor = $refClass->getConstructor();
+
+        if ($constructor !== null && $constructor->getNumberOfParameters() > 0) {
+            /** @var CsvReaderOptions $readerOptions */
+            $readerOptions = $refClass->newInstance(false, ';', "'");
+        } else {
+            $readerOptions = new CsvReaderOptions();
+            $readerOptions->FIELD_DELIMITER = ';';
+            $readerOptions->FIELD_ENCLOSURE = "'";
+        }
+
         $reader = new CsvReader($readerOptions);
         $reader->open($path);
         $parsed = [];
