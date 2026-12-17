@@ -39,29 +39,7 @@ final readonly class ColumnDefinition
      */
     public static function from(Column|stdClass|array $column): self
     {
-        if ($column instanceof Column) {
-            return new self(
-                field: $column->field,
-                dataField: $column->dataField,
-                title: $column->title,
-                searchable: $column->searchable,
-                sortable: $column->sortable,
-                enableSort: $column->enableSort,
-                hidden: $column->hidden,
-                forceHidden: $column->forceHidden,
-                visibleInExport: $column->visibleInExport,
-                isAction: $column->isAction,
-                sticky: $column->sticky,
-                index: $column->index,
-                rawQueries: $column->rawQueries,
-                properties: $column->properties,
-                pluginData: $column->pluginData,
-                summaryCallbacks: $column->summaryCallbacks,
-                sortCallback: $column->sortCallback,
-            );
-        }
-
-        $data = $column instanceof stdClass ? get_object_vars($column) : $column;
+        $data = ($column instanceof Column || $column instanceof stdClass) ? get_object_vars($column) : $column;
 
         $visibleInExport = $data['visibleInExport'] ?? null;
         $sticky = $data['sticky'] ?? null;
