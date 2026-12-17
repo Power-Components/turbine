@@ -1,0 +1,98 @@
+{
+    "data": [
+        {
+            "id": 1,
+            "name": "Sushi",
+            "price": 30,
+            "in_stock": true
+        },
+        {
+            "id": 2,
+            "name": "Pastel de Nata",
+            "price": 10,
+            "in_stock": true
+        },
+        {
+            "id": 4,
+            "name": "Pizza",
+            "price": 45,
+            "in_stock": true
+        }
+    ],
+    "meta": {
+        "pagination": {
+            "current_page": 1,
+            "per_page": 5,
+            "from": 1,
+            "to": 3,
+            "total": 3,
+            "last_page": 1,
+            "next_cursor": null,
+            "prev_cursor": null
+        },
+        "sort": {
+            "field": "id",
+            "direction": "asc",
+            "multiSort": false,
+            "sortArray": []
+        },
+        "search": "",
+        "filters": {
+            "in_stock": {
+                "type": "boolean",
+                "value": "true"
+            }
+        },
+        "filterBuilder": [],
+        "setup": {
+            "footer": {
+                "perPage": 5,
+                "pageName": "page"
+            }
+        }
+    },
+    "columns": [
+        {
+            "field": "id",
+            "title": "Id",
+            "sortable": true,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "name",
+            "title": "Name",
+            "sortable": true,
+            "searchable": true,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "price",
+            "title": "Price",
+            "sortable": true,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "in_stock",
+            "title": "In stock",
+            "sortable": false,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        }
+    ],
+    "filters": [
+        {
+            "key": "boolean",
+            "field": "in_stock",
+            "column": "in_stock",
+            "title": "",
+            "searchKey": null,
+            "searchExamples": []
+        }
+    ]
+}
