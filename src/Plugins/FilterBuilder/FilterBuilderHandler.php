@@ -7,7 +7,8 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use PowerComponents\Turbine\Components\Filters\FilterBase;
 use PowerComponents\Turbine\Contracts\Context;
-use PowerComponents\Turbine\DataSource\Builders\{Boolean, DatePicker, DateTimePicker, InputText, Number, Select};
+use PowerComponents\Turbine\DataSource\Builders\{BuilderBase, InputText};
+use PowerComponents\Turbine\Support\FilterTypes;
 
 final readonly class FilterBuilderHandler
 {
@@ -163,17 +164,14 @@ final readonly class FilterBuilderHandler
         return FilterBuilderValidator::columnsMeta($this->component);
     }
 
-    private function builderFor(string $type, ?FilterBase $definition): Boolean|DatePicker|DateTimePicker|InputText|Number|Select
+    private function builderFor(string $type, ?FilterBase $definition): BuilderBase
     {
-        return match ($type) {
-            'input_text' => new InputText($this->component, $definition),
-            'number' => new Number($this->component, $definition),
-            'select' => new Select($this->component, $definition),
-            'boolean' => new Boolean($this->component, $definition),
-            'date' => new DatePicker($this->component, $definition),
-            'datetime' => new DateTimePicker($this->component, $definition),
-            default => new InputText($this->component, $definition),
-        };
+        if ($type === 'multi_select') {
+            return new InputText($this->component, $definition);
+        }
+
+        return FilterTypes::for($type)?->builder($this->component, $definition)
+            ?? new InputText($this->component, $definition);
     }
 
     /**

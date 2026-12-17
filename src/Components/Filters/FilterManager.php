@@ -2,7 +2,7 @@
 
 namespace PowerComponents\Turbine\Components\Filters;
 
-use PowerComponents\Turbine\Support\FilterBag;
+use PowerComponents\Turbine\Support\{FilterBag, FilterTypes};
 
 class FilterManager
 {
@@ -74,73 +74,18 @@ class FilterManager
             $field = (string) $filter->field;
             $bagKey = FilterBag::bagKey($filter->column, $field);
             $key = is_string(data_get($filter, 'key')) ? (string) data_get($filter, 'key') : '';
-            $defaultValue = $filter->defaultValue;
+            $filterType = FilterTypes::for($key);
 
-            switch ($key) {
-                case 'select':
-                    $filters[$bagKey] = FilterBag::record('select', $defaultValue);
-                    $applied = true;
-                    break;
-
-                case 'multi_select':
-                    $values = is_array($defaultValue) ? $defaultValue : [$defaultValue];
-                    $filters[$bagKey] = FilterBag::record('multi_select', $values);
-                    $applied = true;
-                    break;
-
-                case 'boolean':
-                    $filters[$bagKey] = FilterBag::record('boolean', $defaultValue);
-                    $applied = true;
-                    break;
-
-                case 'input_text':
-                    if (is_array($defaultValue)) {
-                        $filters[$bagKey] = FilterBag::record(
-                            'input_text',
-                            $defaultValue['value'] ?? '',
-                            $defaultValue['operator'] ?? null,
-                        );
-                    } else {
-                        $filters[$bagKey] = FilterBag::record('input_text', $defaultValue);
-                    }
-                    $applied = true;
-                    break;
-
-                case 'number':
-                    $current = $filters[$bagKey] ?? null;
-                    /** @var array<string, mixed> $range */
-                    $range = is_array($current) && is_array($current['value'] ?? null) ? $current['value'] : [];
-                    if (is_array($defaultValue)) {
-                        if (isset($defaultValue['start'])) {
-                            $range['start'] = $defaultValue['start'];
-                        }
-                        if (isset($defaultValue['end'])) {
-                            $range['end'] = $defaultValue['end'];
-                        }
-                    } else {
-                        $range['start'] = $defaultValue;
-                    }
-                    $filters[$bagKey] = FilterBag::record('number', $range);
-                    $applied = true;
-                    break;
-
-                case 'date':
-                case 'datetime':
-                case 'datepicker':
-                case 'datetimepicker':
-                    $type = FilterBag::normalizeType($key);
-                    if (is_array($defaultValue)) {
-                        $filters[$bagKey] = FilterBag::record($type, [
-                            'start' => $defaultValue['start'] ?? '',
-                            'end' => $defaultValue['end'] ?? '',
-                            'formatted' => $defaultValue['formatted'] ?? '',
-                        ]);
-                    } else {
-                        $filters[$bagKey] = FilterBag::record($type, $defaultValue);
-                    }
-                    $applied = true;
-                    break;
+            if ($filterType === null) {
+                continue;
             }
+
+            $current = $filters[$bagKey] ?? null;
+            $filters[$bagKey] = $filterType->normalizeDefault(
+                $filter->defaultValue,
+                is_array($current) ? $current : null,
+            );
+            $applied = true;
         }
 
         return $applied;

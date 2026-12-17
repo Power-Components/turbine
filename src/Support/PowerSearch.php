@@ -8,7 +8,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use PowerComponents\Turbine\Components\Filters\FilterBase;
 use PowerComponents\Turbine\Contracts\Context;
-use PowerComponents\Turbine\DataSource\Builders\{Boolean, DatePicker, DateTimePicker, InputText, MultiSelect, Number, Select};
+use PowerComponents\Turbine\DataSource\Builders\{BuilderBase, Select};
 use Throwable;
 
 /**
@@ -239,21 +239,17 @@ final readonly class PowerSearch
      */
     private static function atom(FilterBase $filter, string $operator, string $value): array|string|null
     {
-        $type = self::type($filter);
+        $filterType = FilterTypes::for(self::type($filter));
 
-        if ($operator !== '=' && ! in_array($type, ['number', 'date', 'datetime'], true)) {
+        if ($filterType === null) {
             return null;
         }
 
-        return match ($type) {
-            'input_text' => ['selected' => 'contains', 'value' => $value],
-            'select' => $value,
-            'multi_select' => [$value],
-            'boolean' => self::boolean($value),
-            'number' => self::number($operator, $value),
-            'date', 'datetime' => self::date($type, $operator, $value),
-            default => null,
-        };
+        if ($operator !== '=' && ! $filterType->supportsPowerSearchComparison()) {
+            return null;
+        }
+
+        return $filterType->powerSearchAtom($operator, $value);
     }
 
     /** @return list<array<string, string>> */
@@ -283,43 +279,6 @@ final readonly class PowerSearch
         return [];
     }
 
-    /** @return array{start?: string, end?: string, startExclusive?: true, endExclusive?: true}|null */
-    private static function number(string $operator, string $value): ?array
-    {
-        if (! is_numeric($value)) {
-            return null;
-        }
-
-        return match ($operator) {
-            '>' => ['start' => $value, 'startExclusive' => true],
-            '>=' => ['start' => $value],
-            '<' => ['end' => $value, 'endExclusive' => true],
-            '<=' => ['end' => $value],
-            default => ['start' => $value, 'end' => $value],
-        };
-    }
-
-    /** @return array{start: string, end: string}|null */
-    private static function date(string $type, string $operator, string $value): ?array
-    {
-        $start = self::moment($value, startOfDay: true);
-        $end = self::moment($value, startOfDay: false);
-
-        if ($start === null || $end === null) {
-            return null;
-        }
-
-        $second = fn (string $moment, int $shift) => Carbon::parse($moment)->addSeconds($shift)->format('Y-m-d H:i:s');
-
-        return match ($operator) {
-            '>' => ['start' => $second($end, 1), 'end' => self::DATE_MAX],
-            '>=' => ['start' => $start, 'end' => self::DATE_MAX],
-            '<' => ['start' => self::DATE_MIN, 'end' => $second($start, -1)],
-            '<=' => ['start' => self::DATE_MIN, 'end' => $end],
-            default => ['start' => $start, 'end' => $end],
-        };
-    }
-
     /** A date alone spans its whole day; a date with a time is that exact moment. */
     private static function moment(string $value, bool $startOfDay): ?string
     {
@@ -334,15 +293,6 @@ final readonly class PowerSearch
         }
 
         return $moment->format('Y-m-d H:i:s');
-    }
-
-    private static function boolean(string $value): ?string
-    {
-        return match (strtolower($value)) {
-            'true', 'yes', '1', 'on' => 'true',
-            'false', 'no', '0', 'off' => 'false',
-            default => null,
-        };
     }
 
     /**
@@ -396,18 +346,11 @@ final readonly class PowerSearch
     }
 
     /** @param  Condition  $condition */
-    private static function builder(Context $component, array $condition): Boolean|DatePicker|DateTimePicker|InputText|MultiSelect|Number|Select
+    private static function builder(Context $component, array $condition): BuilderBase
     {
         $filter = $condition['filter'];
 
-        return match ($condition['type']) {
-            'boolean' => new Boolean($component, $filter),
-            'date' => new DatePicker($component, $filter),
-            'datetime' => new DateTimePicker($component, $filter),
-            'input_text' => new InputText($component, $filter),
-            'multi_select' => new MultiSelect($component, $filter),
-            'number' => new Number($component, $filter),
-            default => new Select($component, $filter),
-        };
+        return FilterTypes::for($condition['type'])?->builder($component, $filter)
+            ?? new Select($component, $filter);
     }
 }
