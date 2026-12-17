@@ -68,22 +68,10 @@ final class FilterBag
             return true;
         }
 
-        if ($type === 'boolean') {
-            return $value !== null && $value !== '' && $value !== 'all';
-        }
+        $filterType = FilterTypes::for($type);
 
-        if ($type === 'number' && is_array($value)) {
-            return filled($value['start'] ?? null) || filled($value['end'] ?? null);
-        }
-
-        if (in_array($type, ['date', 'datetime'], true) && is_array($value)) {
-            return filled($value['formatted'] ?? null)
-                || filled($value['start'] ?? null)
-                || filled($value['end'] ?? null);
-        }
-
-        if ($type === 'multi_select' && is_array($value)) {
-            return filled(array_filter($value, fn ($item) => filled($item)));
+        if ($filterType !== null) {
+            return $filterType->isActive($value, $op);
         }
 
         return filled($value);
@@ -112,11 +100,7 @@ final class FilterBag
 
     private static function acceptsArray(string $type, bool $list): bool
     {
-        return match ($type) {
-            'number', 'date', 'datetime', 'multi_select' => true,
-            'select', 'boolean' => $list,
-            default => false,
-        };
+        return FilterTypes::acceptsArray($type, $list);
     }
 
     public static function isValuelessOperator(mixed $operator): bool

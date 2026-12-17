@@ -2,6 +2,9 @@
 
 namespace PowerComponents\Turbine\DataSource\Builders;
 
+use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model};
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
 use PowerComponents\Turbine\Components\Filters\FilterBase;
 use PowerComponents\Turbine\Contracts\Context;
 
@@ -19,6 +22,22 @@ class BuilderBase
         protected Context $component,
         protected null|array|FilterBase $filterBase = null
     ) {}
+
+    /**
+     * @param  EloquentBuilder<Model>|QueryBuilder  $builder
+     * @param  int|array<int|string, mixed>|string|null  $values
+     */
+    public function builder(EloquentBuilder|QueryBuilder $builder, string $field, int|array|string|null $values): void {}
+
+    /**
+     * @param  Collection<int, mixed>  $collection
+     * @param  int|array<int|string, mixed>|string|null  $values
+     * @return Collection<int, mixed>
+     */
+    public function collection(Collection $collection, string $field, int|array|string|null $values): Collection
+    {
+        return $collection;
+    }
 
     /**
      * @param  array<int|string, mixed>  $value

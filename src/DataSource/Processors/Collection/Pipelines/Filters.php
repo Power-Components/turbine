@@ -5,10 +5,9 @@ namespace PowerComponents\Turbine\DataSource\Processors\Collection\Pipelines;
 use Closure;
 use Illuminate\Support\Collection;
 use PowerComponents\Turbine\Contracts\Context;
-use PowerComponents\Turbine\DataSource\Builders\{Boolean, DatePicker, DateTimePicker, InputText, MultiSelect, Number, Select};
 use PowerComponents\Turbine\DataSource\Support\InputOperators;
 use PowerComponents\Turbine\Plugins\FilterBuilder\FilterBuilderHandler;
-use PowerComponents\Turbine\Support\{FilterBag, FilterValue, PowerSearch};
+use PowerComponents\Turbine\Support\{FilterBag, FilterTypes, PowerSearch};
 
 final class Filters
 {
@@ -59,19 +58,19 @@ final class Filters
             $filterType = $record['type'];
             $value = $record['value'] ?? null;
 
-            $results = match ($filterType) {
-                'datetime' => (new DateTimePicker($this->component, $definition))->collection($results, $sqlField, FilterValue::dateRange($value)),
-                'date' => (new DatePicker($this->component, $definition))->collection($results, $sqlField, FilterValue::dateRange($value)),
-                'multi_select' => (new MultiSelect($this->component, $definition))->collection($results, $sqlField, FilterValue::items($value)),
-                'select' => (new Select($this->component, $definition))->collection($results, $sqlField, FilterValue::map($value)),
-                'boolean' => (new Boolean($this->component, $definition))->collection($results, $sqlField, FilterValue::map($value)),
-                'number' => (new Number($this->component, $definition))->collection($results, $sqlField, FilterValue::numberRange($value)),
-                'input_text' => (new InputText($this->component, $definition))->collection($results, $sqlField, [
+            $type = FilterTypes::for($filterType);
+
+            if ($type === null) {
+                continue;
+            }
+
+            $context = $filterType === 'input_text'
+                ? [
                     'selected' => $this->validateInputTextOptions($filters, $bagKey, $this->resolveConfiguredOperators($definition)),
-                    'value' => $value,
-                ]),
-                default => $results
-            };
+                ]
+                : [];
+
+            $results = $type->applyCollection($this->component, $definition, $results, $sqlField, $value, $context);
         }
 
         if ($filterBuilder->isActive()) {
