@@ -15,11 +15,16 @@ final class DataTransformer
 
     private string $primaryKey;
 
+    private bool $supportModel;
+
     public function __construct(protected Context $component)
     {
         $this->rowTransformer = new RowTransformer($component->fields());
         $this->actionProcessor = new ActionProcessor($component);
-        $this->primaryKey = $component->state()->primaryKey;
+        $state = $component->state();
+
+        $this->primaryKey = $state->primaryKey;
+        $this->supportModel = $state->supportModel;
     }
 
     /** @param  BaseCollection<int, mixed>  $collection */
@@ -55,7 +60,7 @@ final class DataTransformer
                 }
             }
 
-            if ($this->component->state()->supportModel && $row instanceof Model) {
+            if ($this->supportModel && $row instanceof Model) {
                 return (clone $row)->forceFill((array) $transformedData);
             }
 
@@ -85,7 +90,7 @@ final class DataTransformer
             foreach ($rows as $row) {
                 $transformedData = $this->rowTransformer->transform((object) $row);
 
-                if ($this->component->state()->supportModel && $row instanceof Model) {
+                if ($this->supportModel && $row instanceof Model) {
                     yield (clone $row)->forceFill((array) $transformedData);
 
                     continue;
