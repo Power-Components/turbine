@@ -7,7 +7,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model};
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use PowerComponents\Turbine\Contracts\Context;
-use PowerComponents\Turbine\Support\SchemaInspector;
+use PowerComponents\Turbine\Support\{ColumnDefinition, SchemaInspector};
 use Throwable;
 
 /** @internal */
@@ -77,18 +77,18 @@ class SelectColumns
      */
     protected function excludedFields(): array
     {
-        $columns = collect($this->component->state()->columns);
+        $columns = $this->component->state()->columns;
 
         $reservedByVisible = [];
 
-        foreach ($columns as $column) {
-            if ((bool) data_get($column, 'forceHidden')) {
+        foreach ($columns as $rawColumn) {
+            $column = ColumnDefinition::tryFrom($rawColumn);
+
+            if ($column === null || $column->forceHidden) {
                 continue;
             }
 
-            foreach (['dataField', 'field', 'contentClassField'] as $key) {
-                $value = $this->stringValue(data_get($column, $key));
-
+            foreach ([$column->dataField, $column->field, $this->contentClassField($rawColumn)] as $value) {
                 if ($value !== '') {
                     $reservedByVisible[$value] = true;
                 }
@@ -97,12 +97,12 @@ class SelectColumns
 
         $excluded = [];
 
-        foreach ($columns as $column) {
-            if (! (bool) data_get($column, 'hidden') || ! (bool) data_get($column, 'searchable')) {
+        foreach (ColumnDefinition::fromList($columns) as $column) {
+            if (! $column->hidden || ! $column->searchable) {
                 continue;
             }
 
-            $field = $this->stringValue(data_get($column, 'dataField')) ?: $this->stringValue(data_get($column, 'field'));
+            $field = $column->dataFieldOrField();
 
             if ($field === '' || str_contains($field, '.') || isset($reservedByVisible[$field])) {
                 continue;
@@ -112,6 +112,19 @@ class SelectColumns
         }
 
         return array_keys($excluded);
+    }
+
+    protected function contentClassField(mixed $column): string
+    {
+        if (is_array($column)) {
+            return $this->stringValue($column['contentClassField'] ?? null);
+        }
+
+        if (is_object($column) && property_exists($column, 'contentClassField')) {
+            return $this->stringValue($column->contentClassField);
+        }
+
+        return '';
     }
 
     protected function stringValue(mixed $value): string

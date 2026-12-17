@@ -1,0 +1,80 @@
+{
+    "data": [
+        {
+            "id": 1,
+            "name": "Sushi",
+            "price": 30,
+            "in_stock": true
+        },
+        {
+            "id": 2,
+            "name": "Pastel de Nata",
+            "price": 10,
+            "in_stock": true
+        }
+    ],
+    "meta": {
+        "pagination": {
+            "current_page": 1,
+            "per_page": 2,
+            "from": 1,
+            "to": 2,
+            "total": 5,
+            "last_page": 3,
+            "next_cursor": null,
+            "prev_cursor": null
+        },
+        "sort": {
+            "field": "id",
+            "direction": "asc",
+            "multiSort": false,
+            "sortArray": []
+        },
+        "search": "",
+        "filters": [],
+        "filterBuilder": [],
+        "setup": {
+            "checkbox": {
+                "attribute": "id"
+            },
+            "footer": {
+                "perPage": 2,
+                "pageName": "page"
+            }
+        }
+    },
+    "columns": [
+        {
+            "field": "id",
+            "title": "Id",
+            "sortable": true,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "name",
+            "title": "Name",
+            "sortable": true,
+            "searchable": true,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "price",
+            "title": "Price",
+            "sortable": true,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "in_stock",
+            "title": "In stock",
+            "sortable": false,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        }
+    ]
+}

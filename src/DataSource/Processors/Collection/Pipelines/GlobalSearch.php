@@ -5,7 +5,7 @@ namespace PowerComponents\Turbine\DataSource\Processors\Collection\Pipelines;
 use Closure;
 use Illuminate\Support\{Collection, Str};
 use PowerComponents\Turbine\Contracts\Context;
-use PowerComponents\Turbine\Support\PowerSearch;
+use PowerComponents\Turbine\Support\{ColumnDefinition, PowerSearch};
 
 /** @internal */
 final class GlobalSearch
@@ -24,10 +24,8 @@ final class GlobalSearch
             return $next($collection);
         }
 
-        $searchableColumns = collect($this->component->declaredColumns())
-            ->filter(function (mixed $column): bool {
-                return (bool) data_get($column, 'searchable');
-            });
+        $searchableColumns = collect(ColumnDefinition::fromList($this->component->declaredColumns()))
+            ->filter(fn (ColumnDefinition $column): bool => $column->searchable);
 
         if ($searchableColumns->isEmpty()) {
             return $next($collection);
@@ -36,9 +34,8 @@ final class GlobalSearch
         $results = $collection->filter(function ($row) use ($searchableColumns, $term) {
             $row = (object) $row;
 
-            return $searchableColumns->contains(function (mixed $column) use ($row, $term) {
-                /** @var string $field */
-                $field = data_get($column, 'dataField', data_get($column, 'field'));
+            return $searchableColumns->contains(function (ColumnDefinition $column) use ($row, $term) {
+                $field = $column->dataFieldOrField();
                 /** @var string $value */
                 $value = data_get($row, $field);
 

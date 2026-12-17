@@ -13,6 +13,7 @@ use PowerComponents\Turbine\DataSource\{DataTransformer, ProcessDataSource};
 use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines;
 use PowerComponents\Turbine\DataSource\Support\Sql;
 use PowerComponents\Turbine\Export\Drivers\{CsvExporter, ExportDriverInterface, XlsExporter};
+use PowerComponents\Turbine\Support\ColumnDefinition;
 
 class ExportEngine
 {
@@ -68,21 +69,21 @@ class ExportEngine
         $stateColumns = $context->state()->columns;
 
         $currentHiddenStates = [];
-        foreach ($stateColumns as $col) {
-            $field = data_get($col, 'field');
-            if (is_string($field)) {
-                $currentHiddenStates[$field] = data_get($col, 'hidden');
+        foreach (ColumnDefinition::fromList($stateColumns) as $col) {
+            if ($col->field !== '') {
+                $currentHiddenStates[$col->field] = $col->hidden;
             }
         }
 
         return array_map(function ($column) use ($currentHiddenStates) {
-            if ((bool) data_get($column, 'forceHidden')) {
+            $definition = ColumnDefinition::tryFrom($column);
+
+            if ($definition === null || $definition->forceHidden) {
                 return $column;
             }
 
-            $field = data_get($column, 'field');
-            if (is_string($field) && isset($currentHiddenStates[$field])) {
-                data_set($column, 'hidden', $currentHiddenStates[$field]);
+            if ($definition->field !== '' && isset($currentHiddenStates[$definition->field])) {
+                data_set($column, 'hidden', $currentHiddenStates[$definition->field]);
             }
 
             return $column;
@@ -202,13 +203,12 @@ class ExportEngine
     {
         $headers = [];
 
-        foreach ($columns as $column) {
+        foreach (ColumnDefinition::fromList($columns) as $column) {
             if (! $this->columnIsExportable($column)) {
                 continue;
             }
 
-            $title = data_get($column, 'title');
-            $headers[] = is_string($title) ? $title : '';
+            $headers[] = $column->title;
         }
 
         return $headers;
@@ -221,9 +221,10 @@ class ExportEngine
      */
     public function streamRows(iterable $data, array $columns, bool $stripTags): Generator
     {
-        $exportableColumns = collect($columns)
-            ->filter(fn ($column): bool => $this->columnIsExportable($column))
-            ->values();
+        $exportableColumns = array_values(array_filter(
+            ColumnDefinition::fromList($columns),
+            fn (ColumnDefinition $column): bool => $this->columnIsExportable($column),
+        ));
 
         foreach ($data as $row) {
             if (is_object($row) && method_exists($row, 'withoutRelations')) {
@@ -235,10 +236,7 @@ class ExportEngine
             $values = [];
 
             foreach ($exportableColumns as $column) {
-                /** @var string $field */
-                $field = data_get($column, 'field');
-
-                $value = data_get($row, $field, '');
+                $value = data_get($row, $column->field, '');
                 $value = is_scalar($value) ? (string) $value : '';
 
                 if ($stripTags) {
@@ -265,11 +263,17 @@ class ExportEngine
 
     public function columnIsExportable(mixed $column): bool
     {
-        if ((bool) data_get($column, 'forceHidden') && data_get($column, 'visibleInExport') !== true) {
+        $definition = ColumnDefinition::tryFrom($column);
+
+        if ($definition === null) {
+            return true;
+        }
+
+        if ($definition->forceHidden && $definition->visibleInExport !== true) {
             return false;
         }
 
-        return (bool) data_get($column, 'visibleInExport')
-            || (! data_get($column, 'hidden') && is_null(data_get($column, 'visibleInExport')));
+        return (bool) $definition->visibleInExport
+            || (! $definition->hidden && $definition->visibleInExport === null);
     }
 }

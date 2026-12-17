@@ -5,9 +5,8 @@ namespace PowerComponents\Turbine\DataSource\Processors\Database\Handlers;
 use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model};
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use PowerComponents\Turbine\Contracts\Context;
-use PowerComponents\Turbine\DataSource\Builders\{Boolean, DatePicker, DateTimePicker, InputText, MultiSelect, Number, Select};
 use PowerComponents\Turbine\DataSource\Support\InputOperators;
-use PowerComponents\Turbine\Support\{FilterBag, FilterValue};
+use PowerComponents\Turbine\Support\{FilterBag, FilterTypes};
 
 /** @internal */
 class FilterHandler
@@ -55,20 +54,20 @@ class FilterHandler
             $value = $record['value'] ?? null;
 
             $query->where(function ($query) use ($filterType, $sqlField, $value, $filter, $filters, $bagKey) {
-                match ($filterType) {
-                    'datetime' => (new DateTimePicker($this->component, $filter))->builder($query, $sqlField, FilterValue::dateRange($value)),
-                    'date' => (new DatePicker($this->component, $filter))->builder($query, $sqlField, FilterValue::dateRange($value)),
-                    'multi_select' => (new MultiSelect($this->component, $filter))->builder($query, $sqlField, FilterValue::items($value)),
-                    'select' => (new Select($this->component, $filter))->builder($query, $sqlField, FilterValue::map($value)),
-                    'boolean' => (new Boolean($this->component, $filter))->builder($query, $sqlField, FilterValue::map($value)),
-                    'number' => (new Number($this->component, $filter))->builder($query, $sqlField, FilterValue::numberRange($value)),
-                    'input_text' => (new InputText($this->component, $filter))->builder($query, $sqlField, [
+                $type = FilterTypes::for($filterType);
+
+                if ($type === null) {
+                    return;
+                }
+
+                $context = $filterType === 'input_text'
+                    ? [
                         'selected' => $this->validateInputTextOptions($filters, $bagKey, $this->resolveConfiguredOperators($filter)),
-                        'value' => $value,
                         'searchMorphs' => $this->component->searchMorphs(),
-                    ]),
-                    default => null
-                };
+                    ]
+                    : [];
+
+                $type->applyDatabase($this->component, $filter, $query, $sqlField, $value, $context);
             });
         }
 
