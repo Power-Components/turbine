@@ -6,8 +6,20 @@ use Illuminate\Support\Facades\{Cache, Cookie, Session};
 
 class StatePersister
 {
-    public function getPersistKeyName(string $tableName, string $prefix = ''): string
-    {
+    public function getPersistKeyName(
+        string $tableName,
+        string $prefix = '',
+        string $namespace = 'pg',
+        bool $scopeUser = true,
+    ): string {
+        $base = $prefix !== ''
+            ? $namespace.':'.$prefix.'-'.$tableName
+            : $namespace.':'.$tableName;
+
+        if (! $scopeUser) {
+            return $base;
+        }
+
         $principal = auth()->id();
 
         if ($principal === null || $principal === '') {
@@ -15,11 +27,7 @@ class StatePersister
             $principal = is_string($sessionId) && $sessionId !== '' ? $sessionId : 'shared';
         }
 
-        if ($prefix !== '') {
-            return 'pg:'.$prefix.'-'.$tableName.'-u'.(string) $principal;
-        }
-
-        return 'pg:'.$tableName.'-u'.(string) $principal;
+        return $base.'-u'.(string) $principal;
     }
 
     /**
@@ -29,6 +37,8 @@ class StatePersister
      * @param  list<array<string, mixed>>  $enabledFilters
      * @param  array<string, mixed>  $filterBuilder
      * @param  array<string, string>  $sortArray
+     * @param  list<string>  $columnOrder
+     * @param  array<string, mixed>  $columnWidths
      */
     public function serializeState(
         array $persistItems,
@@ -41,40 +51,25 @@ class StatePersister
         ?string $sortDirection,
         array $sortArray,
         bool $multiSort,
-        bool $persistFilterBuilder = false
+        bool $persistFilterBuilder = false,
+        array $columnOrder = [],
+        array $columnWidths = [],
     ): string {
-        $state = [];
-
-        if (in_array('columns', $persistItems) || $tableItem === 'columns') {
-            $state['columns'] = collect($columns)
-                ->map(fn ($column) => (object) $column)
-                ->mapWithKeys(function ($column) {
-                    $field = data_get($column, 'field');
-                    $key = is_scalar($field) ? (string) $field : '';
-
-                    return [$key => data_get($column, 'hidden')];
-                })
-                ->all();
-        }
-
-        $persistFilters = in_array('filters', $persistItems) || $tableItem === 'filters';
-
-        if ($persistFilters) {
-            $state['filters'] = $filters;
-        }
-
-        if (($persistFilters || $persistFilterBuilder) && ! empty($filterBuilder['rows'] ?? [])) {
-            $state['filterBuilder'] = $filterBuilder;
-        }
-
-        if (in_array('sorting', $persistItems) || $tableItem === 'sorting') {
-            $state['sortField'] = $sortField;
-            $state['sortDirection'] = $sortDirection;
-            $state['sortArray'] = $sortArray;
-            $state['multiSort'] = $multiSort;
-        }
-
-        return strval(json_encode($state));
+        return PersistedState::serializePayload(
+            persistItems: $persistItems,
+            tableItem: $tableItem,
+            columns: $columns,
+            filters: $filters,
+            enabledFilters: $enabledFilters,
+            filterBuilder: $filterBuilder,
+            sortField: $sortField,
+            sortDirection: $sortDirection,
+            sortArray: $sortArray,
+            multiSort: $multiSort,
+            persistFilterBuilder: $persistFilterBuilder,
+            columnOrder: $columnOrder,
+            columnWidths: $columnWidths,
+        );
     }
 
     public function save(
@@ -123,5 +118,15 @@ class StatePersister
         $result = is_array($decoded) ? $decoded : null;
 
         return $result;
+    }
+
+    public function retrieveTyped(
+        string $key,
+        ?string $driver = null,
+        ?string $store = null,
+    ): ?PersistedState {
+        $state = $this->retrieve($key, $driver, $store);
+
+        return $state === null ? null : PersistedState::fromArray($state);
     }
 }
