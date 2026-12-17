@@ -2,6 +2,8 @@
 
 namespace PowerComponents\Turbine\Concerns\State;
 
+use PowerComponents\Turbine\Support\ColumnDefinition;
+
 trait ResolvesSummaries
 {
     public function hasSummarizeInColumns(): bool
@@ -10,8 +12,8 @@ trait ResolvesSummaries
             return false;
         }
 
-        foreach ($this->declaredColumns() as $column) {
-            if (data_get($column, 'properties.summarize')) {
+        foreach (ColumnDefinition::fromList($this->declaredColumns()) as $column) {
+            if (! empty($column->properties['summarize'] ?? null)) {
                 return true;
             }
         }

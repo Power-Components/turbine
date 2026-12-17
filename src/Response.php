@@ -11,7 +11,7 @@ use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\ProcessDataSource;
 use PowerComponents\Turbine\Response\{ColumnSchema, FilterSchema, GridResponse, MetaResponse, PaginationResponse, SortResponse};
 use PowerComponents\Turbine\Support\Actions\ActionsResolver;
-use PowerComponents\Turbine\Support\PowerSearch;
+use PowerComponents\Turbine\Support\{ColumnDefinition, PowerSearch};
 
 final readonly class Response
 {
@@ -187,11 +187,9 @@ final readonly class Response
             }
         }
 
-        foreach ($this->context->declaredColumns() as $column) {
-            foreach (['dataField', 'field'] as $key) {
-                $value = data_get($column, $key);
-
-                if (is_string($value) && $value !== '') {
+        foreach (ColumnDefinition::fromList($this->context->declaredColumns()) as $column) {
+            foreach ([$column->dataField, $column->field] as $value) {
+                if ($value !== '') {
                     $allowed[$value] = true;
                 }
             }
@@ -274,12 +272,12 @@ final readonly class Response
 
         $schema = [];
 
-        foreach ($this->context->declaredColumns() as $column) {
-            if (data_get($column, 'isAction') === true) {
+        foreach (ColumnDefinition::fromList($this->context->declaredColumns()) as $column) {
+            if ($column->isAction) {
                 continue;
             }
 
-            $field = $this->asString(data_get($column, 'dataField') ?: data_get($column, 'field'));
+            $field = $column->dataFieldOrField();
 
             if ($field === '') {
                 continue;
@@ -287,11 +285,11 @@ final readonly class Response
 
             $schema[] = new ColumnSchema(
                 field: $field,
-                title: $this->asString(data_get($column, 'title')),
-                sortable: (bool) data_get($column, 'sortable'),
-                searchable: (bool) data_get($column, 'searchable'),
-                hidden: (bool) data_get($column, 'hidden'),
-                sticky: in_array(data_get($column, 'sticky'), ['left', 'right'], true) ? data_get($column, 'sticky') : null,
+                title: $column->title,
+                sortable: $column->sortable,
+                searchable: $column->searchable,
+                hidden: $column->hidden,
+                sticky: in_array($column->sticky, ['left', 'right'], true) ? $column->sticky : null,
             );
         }
 

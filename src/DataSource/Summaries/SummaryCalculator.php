@@ -10,6 +10,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use PowerComponents\Turbine\Column;
 use PowerComponents\Turbine\Contracts\Context;
+use PowerComponents\Turbine\Support\ColumnDefinition;
 
 /**
  * Computes the raw (unformatted) summary values for a datasource.
@@ -155,21 +156,16 @@ class SummaryCalculator
         // The `columns` property is mass-assignable and hydrated from the client
         // snapshot, so it cannot be trusted. Resolve aggregates only from the
         // server-declared columns() method.
-        foreach ($this->component->declaredColumns() as $column) {
-            /** @var string $dataField */
-            $dataField = data_get($column, 'dataField');
-            /** @var string $rawField */
-            $rawField = data_get($column, 'field');
-            $field = $dataField ?: $rawField;
+        foreach (ColumnDefinition::fromList($this->component->declaredColumns()) as $column) {
+            $field = $column->dataFieldOrField();
 
             foreach (self::OPERATIONS as $operation) {
-                if (data_get($column, "properties.summarize.{$operation}")) {
+                if (data_get($column->properties, "summarize.{$operation}")) {
                     $aggregates["{$field}.{$operation}"] = [$operation, $field];
                 }
             }
 
-            /** @var array<string, mixed>|null $custom */
-            $custom = data_get($column, 'properties.summarize.custom');
+            $custom = data_get($column->properties, 'summarize.custom');
 
             if (is_array($custom)) {
                 foreach (array_keys($custom) as $key) {
@@ -195,8 +191,8 @@ class SummaryCalculator
     {
         $declared = collect($this->component->declaredColumns());
 
-        $hasCustom = $declared
-            ->contains(fn ($column) => filled(data_get($column, 'properties.summarize.custom')));
+        $hasCustom = collect(ColumnDefinition::fromList($declared->all()))
+            ->contains(fn (ColumnDefinition $column) => filled(data_get($column->properties, 'summarize.custom')));
 
         if (! $hasCustom) {
             return [];

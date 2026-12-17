@@ -9,7 +9,7 @@ use PowerComponents\Turbine\Column;
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines\ColumnRawQueries;
 use PowerComponents\Turbine\DataSource\Support\Sql;
-use PowerComponents\Turbine\Support\{PowerSearch, SchemaInspector};
+use PowerComponents\Turbine\Support\{ColumnDefinition, PowerSearch, SchemaInspector};
 use stdClass;
 use Throwable;
 
@@ -41,13 +41,10 @@ class SearchHandler implements SearchHandlerContract
             // client snapshot, so it cannot be trusted as the search surface.
             // Derive the searchable fields from the server-declared columns()
             // method instead (mirrors GlobalSearch and the FilterHandler guard).
-            collect($this->component->declaredColumns())
-                ->filter(function (mixed $column): bool {
-                    return (bool) data_get($column, 'searchable');
-                })
-                ->each(function (mixed $column) use ($subQuery, $search, $columnList, $hasRelationSearch) {
-                    /** @var Column|stdClass|array<string, mixed> $column */
-                    $field = $this->getDataField($column);
+            collect(ColumnDefinition::fromList($this->component->declaredColumns()))
+                ->filter(fn (ColumnDefinition $column): bool => $column->searchable)
+                ->each(function (ColumnDefinition $column) use ($subQuery, $search, $columnList, $hasRelationSearch) {
+                    $field = $column->dataFieldOrField();
                     [$table, $field] = $this->splitField($subQuery, $field);
                     $search = $this->getBeforeSearchMethod($field, $search);
 
@@ -163,12 +160,7 @@ class SearchHandler implements SearchHandlerContract
     /** @param  Column|stdClass|array<string, mixed>  $column */
     protected function getDataField(Column|stdClass|array $column): string
     {
-        /** @var string $dataField */
-        $dataField = data_get($column, 'dataField');
-        /** @var string $field */
-        $field = data_get($column, 'field');
-
-        return $dataField ?: $field;
+        return ColumnDefinition::from($column)->dataFieldOrField();
     }
 
     protected function getBeforeSearchMethod(string $field, ?string $search): ?string

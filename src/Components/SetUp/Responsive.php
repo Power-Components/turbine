@@ -3,6 +3,7 @@
 namespace PowerComponents\Turbine\Components\SetUp;
 
 use PowerComponents\Turbine\Contracts\Definition;
+use PowerComponents\Turbine\Support\ColumnDefinition;
 
 /** @codeCoverageIgnore */
 final class Responsive implements Definition
@@ -55,19 +56,20 @@ final class Responsive implements Definition
      */
     public static function isColumnFixed(mixed $column, array $fixedColumns): bool
     {
-        $field = data_get($column, 'field');
-        $dataField = data_get($column, 'dataField', $field);
+        $definition = ColumnDefinition::tryFrom($column);
 
-        if (is_string($field) && $field !== '' && in_array($field, $fixedColumns, true)) {
-            return true;
-        }
+        if ($definition !== null) {
+            if ($definition->field !== '' && in_array($definition->field, $fixedColumns, true)) {
+                return true;
+            }
 
-        if (is_string($dataField) && $dataField !== '' && in_array($dataField, $fixedColumns, true)) {
-            return true;
-        }
+            if ($definition->dataFieldOrField() !== '' && in_array($definition->dataFieldOrField(), $fixedColumns, true)) {
+                return true;
+            }
 
-        if ((bool) data_get($column, 'isAction') && in_array(self::ACTIONS_COLUMN_NAME, $fixedColumns, true)) {
-            return true;
+            if ($definition->isAction && in_array(self::ACTIONS_COLUMN_NAME, $fixedColumns, true)) {
+                return true;
+            }
         }
 
         return (bool) data_get($column, 'fixedOnResponsive');
@@ -78,11 +80,14 @@ final class Responsive implements Definition
      */
     public static function columnSortOrder(mixed $column, array $sortOrder): ?int
     {
-        $field = data_get($column, 'field');
-        $dataField = data_get($column, 'dataField', $field);
+        $definition = ColumnDefinition::tryFrom($column);
 
-        foreach ([$field, $dataField] as $key) {
-            if (is_string($key) && $key !== '' && array_key_exists($key, $sortOrder)) {
+        if ($definition === null) {
+            return null;
+        }
+
+        foreach ([$definition->field, $definition->dataFieldOrField()] as $key) {
+            if ($key !== '' && array_key_exists($key, $sortOrder)) {
                 return (int) $sortOrder[$key];
             }
         }
