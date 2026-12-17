@@ -9,6 +9,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\Support\Sql;
 
+/** @internal */
 class Sorting
 {
     public function __construct(protected Context $component) {}

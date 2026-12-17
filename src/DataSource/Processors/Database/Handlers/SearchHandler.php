@@ -13,6 +13,7 @@ use PowerComponents\Turbine\Support\{PowerSearch, SchemaInspector};
 use stdClass;
 use Throwable;
 
+/** @internal */
 class SearchHandler implements SearchHandlerContract
 {
     public function __construct(

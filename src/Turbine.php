@@ -5,11 +5,15 @@ namespace PowerComponents\Turbine;
 use Closure;
 use Illuminate\Http\{JsonResponse, Request};
 use Illuminate\Pagination\{AbstractCursorPaginator, AbstractPaginator};
+use Illuminate\Pipeline\Pipeline;
 use PowerComponents\Turbine\Components\Filters\FilterBase;
 use PowerComponents\Turbine\Components\SetUp\{Cache, Detail, Exportable, FilterBuilder, Footer, Header, Responsive};
-use PowerComponents\Turbine\Contracts\DataSourceProcessor;
+use PowerComponents\Turbine\Contracts\{Context, DataSourceProcessor};
 use PowerComponents\Turbine\DataSource\DataSourceManager;
+use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines\{ColumnRawQueries, Filters, SoftDeletes};
+use PowerComponents\Turbine\DataSource\Support\Sql;
 use PowerComponents\Turbine\Response\GridResponse;
+use PowerComponents\Turbine\Support\FilterBag;
 use PowerComponents\Turbine\Support\State\{ArrayGridContext, State};
 
 /**
@@ -81,6 +85,67 @@ final class Turbine
     public static function registerDataSource(string $processorClass, bool $prepend = true): void
     {
         app(DataSourceManager::class)->register($processorClass, $prepend);
+    }
+
+    public static function applyFilters(Context $context, mixed $query): mixed
+    {
+        return app(Pipeline::class)->send($query)->through([new Filters($context)])->thenReturn();
+    }
+
+    public static function applySoftDeletes(Context $context, mixed $query): mixed
+    {
+        return app(Pipeline::class)->send($query)->through([new SoftDeletes($context)])->thenReturn();
+    }
+
+    public static function applyColumnRawQueries(Context $context, mixed $query): mixed
+    {
+        return app(Pipeline::class)->send($query)->through([new ColumnRawQueries($context)])->thenReturn();
+    }
+
+    public static function sanitizeSortDirection(?string $direction): string
+    {
+        return Sql::sanitizeSortDirection($direction);
+    }
+
+    public static function sortStringAsNumber(string $field): string
+    {
+        return Sql::sortStringAsNumber($field);
+    }
+
+    public static function filterBagKey(string $column, ?string $field = null): string
+    {
+        return FilterBag::bagKey($column, $field);
+    }
+
+    public static function normalizeFilterType(string $type): string
+    {
+        return FilterBag::normalizeType($type);
+    }
+
+    /**
+     * @phpstan-assert-if-true array<string, mixed> $record
+     */
+    public static function isFilterRecord(mixed $record): bool
+    {
+        return FilterBag::isRecord($record);
+    }
+
+    /**
+     * @param  array<string, mixed>  $record
+     */
+    public static function isFilterActive(array $record): bool
+    {
+        return FilterBag::isActive($record);
+    }
+
+    public static function isValuelessFilterOperator(mixed $operator): bool
+    {
+        return FilterBag::isValuelessOperator($operator);
+    }
+
+    public static function filterMatchesField(mixed $filter, string $field): bool
+    {
+        return FilterBag::matchesDefinition($filter, $field);
     }
 
     public static function header(): Header

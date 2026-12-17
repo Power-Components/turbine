@@ -10,6 +10,7 @@ use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\Support\SchemaInspector;
 use Throwable;
 
+/** @internal */
 class SelectColumns
 {
     public function __construct(

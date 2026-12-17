@@ -7,6 +7,7 @@ use Illuminate\Support\{Collection, Str};
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\Support\PowerSearch;
 
+/** @internal */
 final class GlobalSearch
 {
     public function __construct(protected Context $component) {}

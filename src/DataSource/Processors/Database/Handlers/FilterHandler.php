@@ -9,6 +9,7 @@ use PowerComponents\Turbine\DataSource\Builders\{Boolean, DatePicker, DateTimePi
 use PowerComponents\Turbine\DataSource\Support\InputOperators;
 use PowerComponents\Turbine\Support\{FilterBag, FilterValue};
 
+/** @internal */
 class FilterHandler
 {
     use InputOperators;

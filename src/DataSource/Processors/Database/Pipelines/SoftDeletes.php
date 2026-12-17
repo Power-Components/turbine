@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use PowerComponents\Turbine\Contracts\Context;
 
+/** @internal */
 class SoftDeletes
 {
     public function __construct(protected Context $component) {}

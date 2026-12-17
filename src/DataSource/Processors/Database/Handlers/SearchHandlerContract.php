@@ -5,6 +5,7 @@ namespace PowerComponents\Turbine\DataSource\Processors\Database\Handlers;
 use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model};
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
+/** @internal */
 interface SearchHandlerContract
 {
     /** @param  EloquentBuilder<Model>|QueryBuilder  $query

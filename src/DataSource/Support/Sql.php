@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model};
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\{DB, Schema};
 
+/** @internal */
 class Sql
 {
     /**

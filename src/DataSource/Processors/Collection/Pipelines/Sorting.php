@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Support\Collection;
 use PowerComponents\Turbine\Contracts\Context;
 
+/** @internal */
 final class Sorting
 {
     public function __construct(protected Context $component) {}
