@@ -9,6 +9,7 @@ use PowerComponents\Turbine\DataSource\Support\InputOperators;
 use PowerComponents\Turbine\Plugins\FilterBuilder\FilterBuilderHandler;
 use PowerComponents\Turbine\Support\{FilterBag, FilterTypes, PowerSearch};
 
+/** @internal */
 final class Filters
 {
     use InputOperators;

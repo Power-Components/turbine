@@ -8,6 +8,8 @@ namespace PowerComponents\Turbine\Support;
  * The shape is an invariant, not a guess: hosts canonicalize the bag at their own
  * boundary (hydration, persisted state, user input) and everything downstream may
  * read it directly.
+ *
+ * @internal
  */
 final class FilterBag
 {

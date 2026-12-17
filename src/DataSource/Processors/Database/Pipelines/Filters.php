@@ -10,6 +10,7 @@ use PowerComponents\Turbine\DataSource\Processors\Database\Handlers\{FilterHandl
 use PowerComponents\Turbine\Plugins\FilterBuilder\FilterBuilderHandler;
 use PowerComponents\Turbine\Support\PowerSearch;
 
+/** @internal */
 class Filters
 {
     public function __construct(protected Context $component) {}

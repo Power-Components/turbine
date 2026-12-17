@@ -10,6 +10,7 @@ use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\Support\Sql;
 use PowerComponents\Turbine\Support\ColumnDefinition;
 
+/** @internal */
 class ColumnRawQueries
 {
     public function __construct(protected Context $component) {}

@@ -8,6 +8,7 @@ use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\Support\InputOperators;
 use PowerComponents\Turbine\Support\{FilterBag, FilterTypes};
 
+/** @internal */
 class FilterHandler
 {
     use InputOperators;
