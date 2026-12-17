@@ -98,3 +98,17 @@ it('normalizes a stdClass into ColumnDefinition', function () {
         ->and($def->forceHidden)->toBeTrue()
         ->and($def->visibleInExport)->toBeFalse();
 });
+
+it('handles uninitialized typed properties on a dehydrated Column', function () {
+    $column = Column::make('Name', 'name');
+    unset($column->rawQueries, $column->properties, $column->pluginData, $column->summaryCallbacks, $column->sortCallback);
+
+    $def = ColumnDefinition::from($column);
+
+    expect($def->field)->toBe('name')
+        ->and($def->rawQueries)->toBe([])
+        ->and($def->properties)->toBe([])
+        ->and($def->pluginData)->toBe([])
+        ->and($def->summaryCallbacks)->toBe([])
+        ->and($def->sortCallback)->toBeNull();
+});
