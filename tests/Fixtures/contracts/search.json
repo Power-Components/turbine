@@ -1,0 +1,77 @@
+{
+    "data": [
+        {
+            "id": 2,
+            "name": "Pastel de Nata",
+            "price": 10,
+            "in_stock": true
+        },
+        {
+            "id": 3,
+            "name": "Pastel de Belém",
+            "price": 20,
+            "in_stock": false
+        }
+    ],
+    "meta": {
+        "pagination": {
+            "current_page": 1,
+            "per_page": 5,
+            "from": 1,
+            "to": 2,
+            "total": 2,
+            "last_page": 1,
+            "next_cursor": null,
+            "prev_cursor": null
+        },
+        "sort": {
+            "field": "id",
+            "direction": "asc",
+            "multiSort": false,
+            "sortArray": []
+        },
+        "search": "Pastel",
+        "filters": [],
+        "filterBuilder": [],
+        "setup": {
+            "footer": {
+                "perPage": 5,
+                "pageName": "page"
+            }
+        }
+    },
+    "columns": [
+        {
+            "field": "id",
+            "title": "Id",
+            "sortable": true,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "name",
+            "title": "Name",
+            "sortable": true,
+            "searchable": true,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "price",
+            "title": "Price",
+            "sortable": true,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "in_stock",
+            "title": "In stock",
+            "sortable": false,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        }
+    ]
+}

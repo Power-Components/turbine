@@ -1,0 +1,95 @@
+{
+    "data": [
+        {
+            "id": 4,
+            "name": "Pizza",
+            "price": 45,
+            "in_stock": true
+        },
+        {
+            "id": 1,
+            "name": "Sushi",
+            "price": 30,
+            "in_stock": true
+        },
+        {
+            "id": 3,
+            "name": "Pastel de Belém",
+            "price": 20,
+            "in_stock": false
+        },
+        {
+            "id": 2,
+            "name": "Pastel de Nata",
+            "price": 10,
+            "in_stock": true
+        },
+        {
+            "id": 5,
+            "name": "Coxinha",
+            "price": 8,
+            "in_stock": false
+        }
+    ],
+    "meta": {
+        "pagination": {
+            "current_page": 1,
+            "per_page": 5,
+            "from": 1,
+            "to": 5,
+            "total": 5,
+            "last_page": 1,
+            "next_cursor": null,
+            "prev_cursor": null
+        },
+        "sort": {
+            "field": "price",
+            "direction": "desc",
+            "multiSort": false,
+            "sortArray": []
+        },
+        "search": "",
+        "filters": [],
+        "filterBuilder": [],
+        "setup": {
+            "footer": {
+                "perPage": 5,
+                "pageName": "page"
+            }
+        }
+    },
+    "columns": [
+        {
+            "field": "id",
+            "title": "Id",
+            "sortable": true,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "name",
+            "title": "Name",
+            "sortable": true,
+            "searchable": true,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "price",
+            "title": "Price",
+            "sortable": true,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "in_stock",
+            "title": "In stock",
+            "sortable": false,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        }
+    ]
+}

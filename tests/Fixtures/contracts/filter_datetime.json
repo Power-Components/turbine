@@ -1,0 +1,86 @@
+{
+    "data": [
+        {
+            "id": 1,
+            "title": "Early Event",
+            "event_at": "2026-01-10 09:30:00"
+        },
+        {
+            "id": 2,
+            "title": "Mid Event",
+            "event_at": "2026-01-10 17:45:00"
+        }
+    ],
+    "meta": {
+        "pagination": {
+            "current_page": 1,
+            "per_page": 5,
+            "from": 1,
+            "to": 2,
+            "total": 2,
+            "last_page": 1,
+            "next_cursor": null,
+            "prev_cursor": null
+        },
+        "sort": {
+            "field": "id",
+            "direction": "asc",
+            "multiSort": false,
+            "sortArray": []
+        },
+        "search": "",
+        "filters": {
+            "event_at": {
+                "type": "datetime",
+                "value": {
+                    "start": "2026-01-10 08:00:00",
+                    "end": "2026-01-10 18:00:00",
+                    "formatted": "2026-01-10 08:00 to 2026-01-10 18:00"
+                }
+            }
+        },
+        "filterBuilder": [],
+        "setup": {
+            "footer": {
+                "perPage": 5,
+                "pageName": "page"
+            }
+        }
+    },
+    "columns": [
+        {
+            "field": "id",
+            "title": "Id",
+            "sortable": true,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "title",
+            "title": "Title",
+            "sortable": false,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        },
+        {
+            "field": "event_at",
+            "title": "Event At",
+            "sortable": false,
+            "searchable": false,
+            "hidden": false,
+            "sticky": null
+        }
+    ],
+    "filters": [
+        {
+            "key": "datetime",
+            "field": "event_at",
+            "column": "event_at",
+            "title": "",
+            "searchKey": null,
+            "searchExamples": []
+        }
+    ]
+}
