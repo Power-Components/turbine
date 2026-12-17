@@ -16,6 +16,10 @@ class TurbineServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../../config/turbine.php', 'turbine');
 
+        // Always register Turbine's framework-agnostic Button macros during `register()`
+        // so companion packages (e.g., PowerGrid) deterministically override them in `boot()`.
+        ButtonMacros::register();
+
         $this->app->singleton(DataSourceManager::class, fn () => new DataSourceManager());
 
         $this->app->bind(
@@ -26,8 +30,6 @@ class TurbineServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        ButtonMacros::register();
-
         if ($this->app->runningInConsole()) {
             $this->publishes([
                 __DIR__.'/../../config/turbine.php' => config_path('turbine.php'),

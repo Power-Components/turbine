@@ -30,16 +30,16 @@ class RuleManager
     /** @param  list<string>  $modifiers */
     public static function registerModifiers(array $modifiers): void
     {
-        static::$pluginModifiers = array_merge(static::$pluginModifiers, $modifiers);
+        static::$pluginModifiers = array_values(array_unique(array_merge(static::$pluginModifiers, $modifiers)));
     }
 
     /** @return array<int, string> */
     public static function applicableModifiers(): array
     {
-        return array_merge(
-            ['bladeComponent', 'detailView', 'disable', 'dispatch', 'dispatchTo', 'emit', 'hide', 'loop', 'redirect', 'rowClasses', 'setAttribute', 'slot', 'toggleDetailVisibility'],
+        return array_values(array_unique(array_merge(
+            ['disable', 'hide', 'redirect', 'rowClasses', 'setAttribute', 'toggleDetailVisibility'],
             static::$pluginModifiers
-        );
+        )));
     }
 
     public function button(string $button): RuleActions
