@@ -13,33 +13,20 @@ use PowerComponents\Turbine\Button;
  * front-end (Inertia, React, Vue, a JSON API) consumes `eventMeta` from the
  * response envelope and decides how to bind it.
  *
- * A companion package can register richer, framework-specific versions of
- * these macros (which additionally emit `wire:*` bindings for server-side
- * Blade rendering). Registration here is therefore skipped entirely when that
- * set is already present, so the framework-specific layer always wins in an
- * app that ships it, and these agnostic versions are the fallback for
- * headless installs that ship the core alone.
+ * Turbine always registers these framework-agnostic defaults during its
+ * `register()` phase. A companion package (such as PowerGrid) explicitly
+ * overrides them during its own `boot()` phase regardless of provider order.
  */
 final class ButtonMacros
 {
     public static function register(): void
     {
-        // `link` is core-only (a framework package may use `route()` instead), so
-        // register it independently of the shared set below.
-        if (! Button::hasMacro('link')) {
-            Button::macro('link', function (string $href, string $target = '_self'): Button {
-                $this->tag('a')->attributes(['href' => $href, 'target' => $target]);
-                $this->eventMeta = ['type' => 'link', 'href' => $href, 'target' => $target];
+        Button::macro('link', function (string $href, string $target = '_self'): Button {
+            $this->tag('a')->attributes(['href' => $href, 'target' => $target]);
+            $this->eventMeta = ['type' => 'link', 'href' => $href, 'target' => $target];
 
-                return $this;
-            });
-        }
-
-        // A companion consumer already registered its richer, framework-specific
-        // set — leave it untouched.
-        if (Button::hasMacro('dispatch')) {
-            return;
-        }
+            return $this;
+        });
 
         Button::macro('class', function (string $classes): Button {
             return $this->attributes(['class' => $classes]);
