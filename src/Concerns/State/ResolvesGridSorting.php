@@ -2,20 +2,18 @@
 
 namespace PowerComponents\Turbine\Concerns\State;
 
-use PowerComponents\Turbine\Column;
 use PowerComponents\Turbine\Contracts\Context;
+use PowerComponents\Turbine\Support\ColumnDefinition;
 
 /** @phpstan-require-implements Context */
 trait ResolvesGridSorting
 {
     public function resolveSortField(string $sortField): string
     {
-        foreach ($this->declaredColumns() as $column) {
-            if (data_get($column, 'field') === $sortField) {
-                $dataField = data_get($column, 'dataField');
-
-                if (is_string($dataField) && $dataField !== '' && $dataField !== $sortField) {
-                    return $dataField;
+        foreach (ColumnDefinition::fromList($this->declaredColumns()) as $column) {
+            if ($column->field === $sortField) {
+                if ($column->dataField !== '' && $column->dataField !== $sortField) {
+                    return $column->dataField;
                 }
 
                 break;
@@ -39,8 +37,8 @@ trait ResolvesGridSorting
 
         // Accept either the friendly `field` (sent by the header) or the
         // `dataField` (backward compatible with direct sortField assignments).
-        return collect($this->declaredColumns())
-            ->flatMap(fn ($column) => [data_get($column, 'field'), data_get($column, 'dataField')])
+        return collect(ColumnDefinition::fromList($this->declaredColumns()))
+            ->flatMap(fn (ColumnDefinition $column) => [$column->field, $column->dataField])
             ->filter()
             ->contains($sortField);
     }
@@ -51,14 +49,11 @@ trait ResolvesGridSorting
             return null;
         }
 
-        $columns = $this->declaredColumns();
+        foreach (ColumnDefinition::fromList($this->declaredColumns()) as $column) {
+            $matches = $column->dataField === $field || $column->field === $field;
 
-        foreach ($columns as $column) {
-            $matches = data_get($column, 'dataField') === $field
-                || data_get($column, 'field') === $field;
-
-            if ($matches && data_get($column, 'sortCallback') instanceof \Closure) {
-                return $column instanceof Column ? $column->sortCallback : null;
+            if ($matches && $column->sortCallback !== null) {
+                return $column->sortCallback;
             }
         }
 

@@ -5,6 +5,7 @@ namespace PowerComponents\Turbine\Plugins\FilterBuilder;
 use Illuminate\Support\Collection;
 use PowerComponents\Turbine\Components\Filters\{FilterBase, FilterInputText};
 use PowerComponents\Turbine\Contracts\Context;
+use PowerComponents\Turbine\Support\ColumnDefinition;
 
 final class FilterBuilderValidator
 {
@@ -49,19 +50,13 @@ final class FilterBuilderValidator
 
         $operatorsByType = self::operators();
 
-        $titles = collect($component->state()->columns)
-            ->flatMap(function ($column) {
-                /** @var string $field */
-                $field = data_get($column, 'field', '');
-                /** @var string $dataField */
-                $dataField = data_get($column, 'dataField', '');
-                /** @var string $title */
-                $title = data_get($column, 'title', $field);
+        $titles = collect(ColumnDefinition::fromList($component->state()->columns))
+            ->flatMap(function (ColumnDefinition $column) {
+                $title = $column->title !== '' ? $column->title : $column->field;
+                $map = [$column->field => $title];
 
-                $map = [$field => $title];
-
-                if ($dataField !== '') {
-                    $map[$dataField] = $title;
+                if ($column->dataField !== '') {
+                    $map[$column->dataField] = $title;
                 }
 
                 return $map;

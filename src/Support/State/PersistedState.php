@@ -3,6 +3,7 @@
 namespace PowerComponents\Turbine\Support\State;
 
 use PowerComponents\Turbine\DataSource\Support\Sql;
+use PowerComponents\Turbine\Support\ColumnDefinition;
 
 final readonly class PersistedState
 {
@@ -60,14 +61,8 @@ final readonly class PersistedState
         $state = [];
 
         if (in_array('columns', $persistItems) || $tableItem === 'columns') {
-            $state['columns'] = collect($columns)
-                ->map(fn ($column) => (object) $column)
-                ->mapWithKeys(function ($column) {
-                    $field = data_get($column, 'field');
-                    $key = is_scalar($field) ? (string) $field : '';
-
-                    return [$key => data_get($column, 'hidden')];
-                })
+            $state['columns'] = collect(ColumnDefinition::fromList($columns))
+                ->mapWithKeys(fn (ColumnDefinition $column) => [$column->field => $column->hidden])
                 ->all();
 
             if ($columnOrder !== []) {
