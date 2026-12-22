@@ -25,6 +25,8 @@ class Footer implements Definition
 
     public bool $cursorPagination = false;
 
+    public bool $countWithoutUnusedJoins = false;
+
     /** @param  list<int>  $perPageValues */
     public function showPerPage(int $perPage = 10, array $perPageValues = [10, 25, 50, 100, 0]): Footer
     {
@@ -67,6 +69,19 @@ class Footer implements Definition
     public function cursorPagination(bool $enabled = true): Footer
     {
         $this->cursorPagination = $enabled;
+
+        return $this;
+    }
+
+    /**
+     * Counts the total without the joins that no filter or search uses (Eloquent and Query
+     * Builder datasources). Faster on large tables joined only to show or sort by related
+     * columns. Enable only when those joins neither drop rows (an inner join to a missing
+     * record) nor multiply them (a join to a has-many relation).
+     */
+    public function countWithoutUnusedJoins(bool $enabled = true): Footer
+    {
+        $this->countWithoutUnusedJoins = $enabled;
 
         return $this;
     }
