@@ -6,6 +6,8 @@ It runs **search, filters, sort, pagination, and row transformations** over Eloq
 
 > **You describe the grid once in PHP. The engine does the rest. Your front-end just renders JSON.**
 
+`📚` Learn more in our [Documentation](https://powercomponents.netlify.app/turbine/).
+
 ## Contents
 
 - [Requirements & Install](#requirements--install)
@@ -175,7 +177,7 @@ Every builder option has a matching overridable method — `datasource`, `fields
 
 The class implements `PowerComponents\Turbine\Contracts\GridSchema`, the shared declaration surface both Turbine and Livewire PowerGrid understand.
 
-> **Migrating between Livewire and Inertia?** Keep the `UsersGrid` class untouched and swap only the adapter. Inertia calls `->envelope($request)` (or `->toArray($request)` for a plain array); a Livewire PowerGrid component points its `definition()` at the same class (see the [PowerGrid README](https://github.com/Power-Components/livewire-powergrid#reusing-a-grid-definition)). Columns, fields, filters, actions and setUp are identical on both sides — the difference is purely the wiring.
+> **Migrating between Livewire and Inertia?** Keep the `UsersGrid` class untouched and swap only the adapter. Inertia calls `->envelope($request)` (or `->toArray($request)` for a plain array); a Livewire PowerGrid component points its `definition()` at the same class (see [Portable Grid Definitions](https://powercomponents.netlify.app/powergrid/extending/portable-grid-definitions.html#livewire-adapter) in the PowerGrid docs). Columns, fields, filters, actions and setUp are identical on both sides — the difference is purely the wiring.
 
 ## The Request Contract
 
