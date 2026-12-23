@@ -2,6 +2,8 @@
 
 namespace PowerComponents\Turbine\Tests\Feature;
 
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 use PowerComponents\Turbine\{Column, Fields};
 use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines\Sorting as DatabaseSorting;
 use PowerComponents\Turbine\Support\State\{ArrayGridContext, State};
@@ -101,3 +103,50 @@ it('passes non-query inputs through untouched', function () {
 
     expect($result)->toBe($collection);
 });
+
+it('orders tied rows by the model key in the sort direction', function () {
+    $query = (new DatabaseSorting(databaseSortingContext([
+        'sortField' => 'in_stock',
+        'sortDirection' => 'desc',
+    ])))->handle(Dish::query(), fn ($q) => $q);
+
+    expect(last($query->getQuery()->orders))->toBe(['column' => 'dishes.id', 'direction' => 'desc'])
+        ->and($query->pluck('name')->all())->toBe(['Pizza', 'Pastel de Nata', 'Sushi', 'Coxinha', 'Pastel de Belém']);
+});
+
+it('orders tied rows by the model key after a multi-column sort', function () {
+    $query = (new DatabaseSorting(databaseSortingContext([
+        'multiSort' => true,
+        'sortField' => 'in_stock',
+        'sortDirection' => 'desc',
+        'sortArray' => ['in_stock' => 'asc'],
+    ])))->handle(Dish::query(), fn ($q) => $q);
+
+    expect($query->pluck('name')->all())->toBe(['Coxinha', 'Pastel de Belém', 'Pizza', 'Pastel de Nata', 'Sushi']);
+});
+
+it('qualifies the key with the table alias', function () {
+    $query = (new DatabaseSorting(databaseSortingContext([
+        'sortField' => 'price',
+        'sortDirection' => 'asc',
+    ])))->handle(Dish::query()->from('dishes as d'), fn ($q) => $q);
+
+    expect(last($query->getQuery()->orders))->toBe(['column' => 'd.id', 'direction' => 'asc'])
+        ->and($query->pluck('name')->first())->toBe('Coxinha');
+});
+
+it('leaves the order alone when the key cannot or need not break ties', function (\Closure $datasource, string $sortField) {
+    $query = (new DatabaseSorting(databaseSortingContext([
+        'sortField' => $sortField,
+        'sortDirection' => 'desc',
+    ])))->handle($datasource(), fn ($q) => $q);
+
+    $orders = $query instanceof Builder ? $query->orders : $query->getQuery()->orders;
+
+    expect($orders)->toHaveCount(1);
+})->with([
+    'already sorted by the key' => [fn () => Dish::query(), 'id'],
+    'distinct' => [fn () => Dish::query()->distinct(), 'name'],
+    'grouped' => [fn () => Dish::query()->select('in_stock')->groupBy('in_stock'), 'in_stock'],
+    'query builder' => [fn () => DB::table('dishes'), 'price'],
+]);

@@ -40,7 +40,49 @@ class Sorting
             }
         }
 
+        if (! $query instanceof QueryBuilder) {
+            $this->breakTiesByKey($query, $state->sortDirection);
+        }
+
         return $next($query);
+    }
+
+    /**
+     * Rows that tie on every sorted column come back in any order the database likes, so a page can
+     * repeat rows of the previous one and skip others. Ordering by the model key last makes each row's
+     * place unique. Left out for DISTINCT, GROUP BY and UNION queries, where the key may not be selected.
+     *
+     * @param  EloquentBuilder<Model>|MorphToMany<Model, Model>  $query
+     */
+    private function breakTiesByKey(EloquentBuilder|MorphToMany $query, string $direction): void
+    {
+        $base = $query instanceof EloquentBuilder ? $query->getQuery() : $query->getQuery()->getQuery();
+        $keyName = $query->getModel()->getKeyName();
+
+        if (blank($base->orders) || ! is_string($keyName) || $keyName === '' || ! is_string($base->from)
+            || $base->distinct !== false || filled($base->groups) || filled($base->unions)) {
+            return;
+        }
+
+        $segments = preg_split('/\s+as\s+/i', trim($base->from)) ?: [];
+        $table = (string) end($segments);
+
+        if ($table === '') {
+            return;
+        }
+
+        $key = $table.'.'.$keyName;
+
+        $alreadySorted = collect($base->orders)->contains(
+            fn (array $order) => in_array($order['column'] ?? null, [$key, $keyName], true)
+        );
+
+        if (! $alreadySorted) {
+            /** @var 'asc'|'desc' $direction */
+            $direction = Sql::sanitizeSortDirection($direction);
+
+            $query->orderBy($key, $direction);
+        }
     }
 
     /** @param  EloquentBuilder<Model>|MorphToMany<Model, Model>|QueryBuilder  $query */
