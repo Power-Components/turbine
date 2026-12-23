@@ -39,7 +39,7 @@ it('writes headers and streamed rows to CSV using default options', function () 
     } finally {
         @unlink($path);
     }
-});
+})->skip(! class_exists(CsvReader::class), 'Requires openspout/openspout');
 
 it('respects custom csvSeparator, csvDelimiter, Exportable options, and empty row streams', function () {
     $path = storage_path('test-csv-exporter-custom-'.uniqid().'.csv');
@@ -91,4 +91,4 @@ it('respects custom csvSeparator, csvDelimiter, Exportable options, and empty ro
     } finally {
         @unlink($path);
     }
-});
+})->skip(! class_exists(CsvReader::class), 'Requires openspout/openspout');
