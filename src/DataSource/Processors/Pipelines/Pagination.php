@@ -8,6 +8,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\{CursorPaginator, LengthAwarePaginator, Paginator};
 use Laravel\Scout\Builder as ScoutBuilder;
 use PowerComponents\Turbine\Contracts\Context;
+use PowerComponents\Turbine\DataSource\Support\CountWithoutUnusedJoins;
 use PowerComponents\Turbine\Support\FrozenCursorPaginator;
 
 class Pagination
@@ -55,6 +56,12 @@ class Pagination
             $cursorPaginator = $query->cursorPaginate($perPage, cursorName: $pageName);
 
             return FrozenCursorPaginator::from($cursorPaginator);
+        }
+
+        if ($perPage > 0 && $paginate === 'paginate' && data_get($setUp, 'footer.countWithoutUnusedJoins') === true
+            && ($query instanceof EloquentBuilder || $query instanceof QueryBuilder)
+            && ($total = CountWithoutUnusedJoins::count($query)) !== null) {
+            return $query->paginate($perPage, ['*'], $pageName, null, $total);
         }
 
         /** @var mixed $query */

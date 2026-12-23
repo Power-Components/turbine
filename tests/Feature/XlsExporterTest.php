@@ -38,7 +38,7 @@ it('writes headers and streamed rows to XLSX using default options', function ()
     } finally {
         @unlink($path);
     }
-});
+})->skip(! class_exists(XlsxReader::class), 'Requires openspout/openspout');
 
 it('handles striped styling, column widths, Exportable options, and skips empty rows', function () {
     $path = storage_path('test-xls-exporter-styled-'.uniqid().'.xlsx');
@@ -77,4 +77,4 @@ it('handles striped styling, column widths, Exportable options, and skips empty 
     } finally {
         @unlink($path);
     }
-});
+})->skip(! class_exists(XlsxReader::class), 'Requires openspout/openspout');
