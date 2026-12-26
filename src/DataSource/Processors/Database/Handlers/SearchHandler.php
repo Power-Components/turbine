@@ -5,7 +5,6 @@ namespace PowerComponents\Turbine\DataSource\Processors\Database\Handlers;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model, RelationNotFoundException};
 use Illuminate\Database\Query\{Builder as QueryBuilder, JoinClause};
-use Illuminate\Support\Arr;
 use PowerComponents\Turbine\Column;
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines\ColumnRawQueries;
@@ -174,15 +173,7 @@ class SearchHandler implements SearchHandlerContract
      * @return array{string|null, string} */
     protected function splitField(EloquentBuilder|QueryBuilder $query, string $field): array
     {
-        $from = $query instanceof QueryBuilder ? $query->from : $query->getQuery()->from;
-
-        // `dishes as d` is only known as `d`. A subquery has no name to read here, so its columns go unqualified,
-        // except in a model, where it usually takes the name of the table.
-        $table = match (true) {
-            is_string($from) => Arr::last(preg_split('/\s+as\s+/i', $from) ?: []),
-            $query instanceof EloquentBuilder => $query->getModel()->getTable(),
-            default => null,
-        };
+        $table = Sql::tableName($query);
 
         if (str_contains($field, '.')) {
             $explodeField = explode('.', $field);

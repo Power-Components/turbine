@@ -5,6 +5,7 @@ namespace PowerComponents\Turbine\DataSource\Support;
 use Exception;
 use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model};
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\{DB, Schema};
 
 /** @internal */
@@ -14,6 +15,24 @@ class Sql
      * @var array<int,string>|string[]
      */
     private static array $sortStringNumberTypes = ['string', 'varchar', 'char'];
+
+    /**
+     * The name that qualifies the columns of the main table: `dishes as d` is only known as `d`.
+     * A subquery has no name to read here, so null means "leave the column unqualified", except in
+     * a model, where the subquery usually takes the name of the table.
+     *
+     * @param  EloquentBuilder<Model>|QueryBuilder  $query
+     */
+    public static function tableName(EloquentBuilder|QueryBuilder $query): ?string
+    {
+        $from = $query instanceof QueryBuilder ? $query->from : $query->getQuery()->from;
+
+        return match (true) {
+            is_string($from) => Arr::last(preg_split('/\s+as\s+/i', $from) ?: []),
+            $query instanceof EloquentBuilder => $query->getModel()->getTable(),
+            default => null,
+        };
+    }
 
     /**
      * @throws Exception
