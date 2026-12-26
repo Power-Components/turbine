@@ -54,7 +54,9 @@
             "sortable": true,
             "searchable": false,
             "hidden": false,
-            "sticky": null
+            "sticky": null,
+            "align": "left",
+            "type": null
         },
         {
             "field": "title",
@@ -62,7 +64,9 @@
             "sortable": false,
             "searchable": false,
             "hidden": false,
-            "sticky": null
+            "sticky": null,
+            "align": "left",
+            "type": null
         },
         {
             "field": "event_at",
@@ -70,7 +74,9 @@
             "sortable": false,
             "searchable": false,
             "hidden": false,
-            "sticky": null
+            "sticky": null,
+            "align": "left",
+            "type": null
         }
     ],
     "filters": [
@@ -78,10 +84,12 @@
             "key": "datetime",
             "field": "event_at",
             "column": "event_at",
-            "title": "",
+            "title": "Event At",
             "searchKey": null,
             "searchExamples": [],
-            "options": null
+            "options": null,
+            "operators": null,
+            "placeholder": null
         }
     ]
 }

@@ -48,7 +48,9 @@
             "sortable": true,
             "searchable": false,
             "hidden": false,
-            "sticky": null
+            "sticky": null,
+            "align": "left",
+            "type": null
         },
         {
             "field": "name",
@@ -56,7 +58,9 @@
             "sortable": true,
             "searchable": true,
             "hidden": false,
-            "sticky": null
+            "sticky": null,
+            "align": "left",
+            "type": null
         },
         {
             "field": "price",
@@ -64,7 +68,9 @@
             "sortable": true,
             "searchable": false,
             "hidden": false,
-            "sticky": null
+            "sticky": null,
+            "align": "left",
+            "type": null
         },
         {
             "field": "in_stock",
@@ -72,7 +78,9 @@
             "sortable": false,
             "searchable": false,
             "hidden": false,
-            "sticky": null
+            "sticky": null,
+            "align": "left",
+            "type": null
         }
     ]
 }
