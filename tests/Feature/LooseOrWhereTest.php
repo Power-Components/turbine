@@ -72,7 +72,7 @@ it('edits the row the user clicked, and none outside the grid', function (Closur
 
     expect(EditCell::make()->execute($context, 'name', 5, 'Changed')->ok)->toBeFalse()
         ->and(EditCell::make()->execute($context, 'name', 4, 'Calzone')->ok)->toBeTrue()
-        ->and(Dish::query()->pluck('name')->all())->toBe(['Sushi', 'Pastel de Nata', 'Pastel de Belém', 'Calzone', 'Coxinha']);
+        ->and(Dish::query()->orderBy('id')->pluck('name')->all())->toBe(['Sushi', 'Pastel de Nata', 'Pastel de Belém', 'Calzone', 'Coxinha']);
 })->with([
     'datasource()' => [fn () => Dish::query()->where('name', 'Sushi')->orWhere('name', 'Pizza'), null],
     'transformQuery()' => [fn () => Dish::query(), fn ($query) => $query->where('name', 'Sushi')->orWhere('name', 'Pizza')],
@@ -97,7 +97,12 @@ it('narrows the rows of datasource() and transformQuery() with the search', func
             transformQueryResolver: $transformQuery,
         );
 
-        $exported = (new ExportEngine())->prepareDataset($context, [])->pluck('name')->all();
+        $export = fn (array $keys) => (new ExportEngine())->prepareDataset($context, ['selectedKeys' => $keys], selected: $keys !== [])->pluck('name')->all();
+        $exported = $export([]);
+
+        if (! isset($state['search'])) {
+            expect($export([4]))->toBe(['Pizza']);
+        }
 
         expect(array_column(Response::make($context)->toArray()['data'], 'name'))->toBe($exported);
 

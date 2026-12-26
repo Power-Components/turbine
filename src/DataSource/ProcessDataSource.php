@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\Support\Sql;
+use PowerComponents\Turbine\Turbine;
 use Throwable;
 
 class ProcessDataSource
@@ -66,6 +67,13 @@ class ProcessDataSource
 
             if ($this->datasource instanceof EloquentBuilder || $this->datasource instanceof QueryBuilder || $this->datasource instanceof Relation) {
                 $this->datasource = clone $this->datasource;
+
+                if (Sql::baseQuery($this->datasource)->unions) {
+                    // "With trashed" removes a scope that asTable() closes in.
+                    Turbine::applySoftDeletes($this->component, $this->datasource);
+                    $this->datasource = Sql::asTable($this->datasource);
+                }
+
                 Sql::groupWheres($this->datasource);
 
                 // TransformQuery tells these conditions from the ones of the filters by this mark.

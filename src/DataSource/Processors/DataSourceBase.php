@@ -2,8 +2,10 @@
 
 namespace PowerComponents\Turbine\DataSource\Processors;
 
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Str;
 use PowerComponents\Turbine\Contracts\{Context, DataSourceProcessor};
 
 abstract class DataSourceBase implements DataSourceProcessor
@@ -32,7 +34,13 @@ abstract class DataSourceBase implements DataSourceProcessor
 
             if (is_object($from) && method_exists($from, 'getValue')) {
                 try {
-                    return (string) $from->getValue($datasource->getGrammar());
+                    $sql = (string) $from->getValue($datasource->getGrammar());
+                    $connection = $datasource->getConnection();
+
+                    // A subquery is known by its alias.
+                    return preg_match('/^\(.*\) as \W?(\w+)\W?$/s', $sql, $alias) === 1
+                        ? Str::chopStart($alias[1], $connection instanceof Connection ? $connection->getTablePrefix() : '')
+                        : $sql;
                 } catch (\Throwable) {
                 }
             }
