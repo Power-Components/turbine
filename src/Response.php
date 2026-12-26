@@ -38,18 +38,27 @@ final readonly class Response
 
         $data = [];
         $actions = [];
+        $bulkActions = $actionsResolver->forSelection();
+        $unselectable = null;
 
         foreach ($items as $item) {
             $row = is_object($item) ? $item : (object) $item;
             $data[] = $this->rowToArray($row);
 
             $resolved = $actionsResolver->forRow($row);
+            $key = data_get($row, $primaryKey);
 
-            if ($resolved !== []) {
-                $key = data_get($row, $primaryKey);
+            if ($resolved !== [] && is_scalar($key)) {
+                $actions[(string) $key] = $resolved;
+            }
 
-                if (is_scalar($key)) {
-                    $actions[(string) $key] = $resolved;
+            $selectable = $bulkActions !== [] ? $actionsResolver->canSelect($row) : null;
+
+            if ($selectable !== null) {
+                $unselectable ??= [];
+
+                if (! $selectable && (is_int($key) || is_string($key))) {
+                    $unselectable[] = $key;
                 }
             }
         }
@@ -62,6 +71,8 @@ final readonly class Response
             columns: $this->columnsSchema(),
             filters: $filters !== [] ? $filters : null,
             actions: $actions !== [] ? $actions : null,
+            bulkActions: $bulkActions !== [] ? $bulkActions : null,
+            unselectable: $unselectable,
         );
     }
 

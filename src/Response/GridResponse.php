@@ -9,6 +9,8 @@ final readonly class GridResponse implements \JsonSerializable
      * @param  list<ColumnSchema>  $columns
      * @param  list<FilterSchema>|null  $filters
      * @param  array<string, list<ActionDescriptor>>|null  $actions
+     * @param  list<ActionDescriptor>|null  $bulkActions
+     * @param  list<int|string>|null  $unselectable  rows of this page the user cannot select; null when no rule says so
      */
     public function __construct(
         public array $data,
@@ -16,6 +18,8 @@ final readonly class GridResponse implements \JsonSerializable
         public array $columns,
         public ?array $filters = null,
         public ?array $actions = null,
+        public ?array $bulkActions = null,
+        public ?array $unselectable = null,
     ) {}
 
     /** @return array<string, mixed> */
@@ -33,6 +37,14 @@ final readonly class GridResponse implements \JsonSerializable
 
         if ($this->actions !== null) {
             $result['actions'] = $this->actions;
+        }
+
+        if ($this->bulkActions !== null) {
+            $result['bulkActions'] = $this->bulkActions;
+        }
+
+        if ($this->unselectable !== null) {
+            $result['unselectable'] = $this->unselectable;
         }
 
         return $result;

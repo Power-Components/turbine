@@ -2,6 +2,8 @@
 
 namespace PowerComponents\Turbine;
 
+use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model};
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\{JsonResponse, Request};
 use Illuminate\Pagination\{AbstractCursorPaginator, AbstractPaginator};
 use PowerComponents\Turbine\Components\Filters\FilterBase;
@@ -49,6 +51,12 @@ abstract class GridDefinition implements GridSchema
         return [];
     }
 
+    /** @return array<int, mixed> */
+    public function bulkActions(): array
+    {
+        return [];
+    }
+
     /** @return array<string, list<string>|string> */
     public function relationSearch(): array
     {
@@ -74,13 +82,13 @@ abstract class GridDefinition implements GridSchema
 
     public function toTurbine(): Turbine
     {
-        return Turbine::make()
+        $turbine = Turbine::make()
             ->datasource(fn () => $this->datasource())
             ->fields($this->fields())
             ->columns(fn () => $this->columns())
             ->filters($this->filters())
             ->actions(fn (object $row) => $this->actions($row))
-            ->actionRules(fn (object $row) => $this->actionRules($row))
+            ->bulkActions($this->bulkActions())
             ->relationSearch($this->relationSearch())
             ->searchMorphs($this->searchMorphs())
             ->transformQuery(fn (mixed $query) => $this->transformQuery($query))
@@ -89,6 +97,11 @@ abstract class GridDefinition implements GridSchema
             ->primaryKey($this->primaryKey)
             ->perPage($this->perPage)
             ->pageName($this->pageName);
+
+        // Without rules, selectedQuery() does not have to read the rows to evaluate them.
+        return (new \ReflectionMethod($this, 'actionRules'))->class === self::class
+            ? $turbine
+            : $turbine->actionRules(fn (object $row) => $this->actionRules($row));
     }
 
     public function envelope(Request $request): GridResponse
@@ -115,6 +128,17 @@ abstract class GridDefinition implements GridSchema
     public function toPaginator(Request $request): AbstractPaginator|AbstractCursorPaginator
     {
         return $this->toTurbine()->fromRequest($request)->toPaginator();
+    }
+
+    /**
+     * @see Turbine::selectedQuery()
+     *
+     * @param  string  $key  the one given to fromRequest() for this grid
+     * @return EloquentBuilder<Model>|QueryBuilder
+     */
+    public function selectedQuery(Request $request, string $key = 'turbine'): EloquentBuilder|QueryBuilder
+    {
+        return $this->toTurbine()->fromRequest($request, $key)->selectedQuery();
     }
 
     public function context(Request $request): Context

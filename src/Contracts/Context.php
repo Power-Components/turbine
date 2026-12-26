@@ -11,6 +11,7 @@ use PowerComponents\Turbine\Support\State\State;
  * @method mixed datasource(mixed ...$args)
  * @method list<\PowerComponents\Turbine\Button> actions(object $row)
  * @method array<int, mixed> actionRules(object $row)
+ * @method array<int, mixed> bulkActions()
  */
 interface Context
 {
