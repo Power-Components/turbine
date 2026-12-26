@@ -380,9 +380,16 @@ final class Turbine
             }
         }
 
+        $footer = (array) ($setUp['footer'] ?? []);
+
+        // `page` is what a Footer carries when nobody named it, so it must not replace pageName().
+        if (($footer['pageName'] ?? 'page') === 'page') {
+            $footer['pageName'] = $this->pageName;
+        }
+
         $setUp['footer'] = array_merge(
-            ['perPage' => $this->perPage, 'pageName' => $this->pageName],
-            (array) ($setUp['footer'] ?? [])
+            ['perPage' => $this->perPage],
+            $footer
         );
 
         $requested = filter_var($this->requestState['perPage'] ?? null, FILTER_VALIDATE_INT);

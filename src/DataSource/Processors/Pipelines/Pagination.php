@@ -8,7 +8,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\{CursorPaginator, LengthAwarePaginator, Paginator};
 use Laravel\Scout\Builder as ScoutBuilder;
 use PowerComponents\Turbine\Contracts\Context;
-use PowerComponents\Turbine\DataSource\Support\CountWithoutUnusedJoins;
+use PowerComponents\Turbine\DataSource\Support\{CountWithoutUnusedJoins, Sql};
 use PowerComponents\Turbine\Support\FrozenCursorPaginator;
 
 class Pagination
@@ -90,9 +90,8 @@ class Pagination
     {
         $base = $query instanceof EloquentBuilder ? $query->getQuery() : $query;
         $key = $this->component->state()->primaryKey;
-        $qualified = $query instanceof EloquentBuilder
-            ? $query->getModel()->qualifyColumn($key)
-            : (is_string($base->from) ? $base->from.'.'.$key : $key);
+        $table = Sql::tableName($query);
+        $qualified = $table === null || str_contains($key, '.') ? $key : $table.'.'.$key;
 
         /** @var list<array<string, mixed>> $orders */
         $orders = $base->orders ?? [];
