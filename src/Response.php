@@ -2,16 +2,19 @@
 
 namespace PowerComponents\Turbine;
 
+use BackedEnum;
+use Closure;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Pagination\{AbstractCursorPaginator, AbstractPaginator, LengthAwarePaginator};
 use Illuminate\Support\{Arr, Collection};
+use PowerComponents\Turbine\Components\Filters\{FilterBase, FilterEnumSelect};
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\ProcessDataSource;
 use PowerComponents\Turbine\Response\{ColumnSchema, FilterSchema, GridResponse, MetaResponse, PaginationResponse, SortResponse};
 use PowerComponents\Turbine\Support\Actions\ActionsResolver;
-use PowerComponents\Turbine\Support\{ColumnDefinition, PowerSearch};
+use PowerComponents\Turbine\Support\{ColumnDefinition, FilterBag, PowerSearch};
 
 final readonly class Response
 {
@@ -317,9 +320,105 @@ final readonly class Response
                 title: $this->asString(data_get($filter, 'title')),
                 searchKey: is_string($filter->searchKey) ? $filter->searchKey : null,
                 searchExamples: is_string($filter->searchKey) ? PowerSearch::examples($filter) : [],
+                options: $this->filterOptions($filter),
             );
         }
 
         return $schema;
+    }
+
+    /**
+     * Only the value and the label leave the server: a data source is often a
+     * list of whole records.
+     *
+     * @return list<array{value: bool|float|int|string, label: string}>|null
+     */
+    private function filterOptions(FilterBase $filter): ?array
+    {
+        if (data_get($filter, 'dataSource') === null) {
+            return null;
+        }
+
+        if ($filter instanceof FilterEnumSelect) {
+            $filter = (clone $filter)->execute();
+        }
+
+        $source = data_get($filter, 'dataSource');
+
+        if ($source instanceof Closure) {
+            $source = $source($this->dependsValues((array) data_get($filter, 'depends')));
+        }
+
+        $valuePath = $this->asString(data_get($filter, 'optionValue'));
+        $labelPath = $this->asString(data_get($filter, 'optionLabel'));
+        $options = [];
+
+        foreach ($this->ungrouped(is_iterable($source) ? $source : []) as $option) {
+            $value = is_scalar($option) ? $option : data_get($option, $valuePath);
+            $value = $value instanceof BackedEnum ? $value->value : $value;
+
+            if (! is_scalar($value)) {
+                continue;
+            }
+
+            $label = is_scalar($option) ? $option : data_get($option, $labelPath);
+
+            $options[] = [
+                'value' => $value,
+                'label' => $this->asString($label instanceof BackedEnum ? $label->value : $label),
+            ];
+        }
+
+        return $options;
+    }
+
+    /**
+     * shortcut: groups (`['label' => ..., 'options' => [...]]`) come out as one flat list, add
+     * the group label to each option when a client renders headings.
+     *
+     * @param  iterable<mixed>  $options
+     * @return iterable<mixed>
+     */
+    private function ungrouped(iterable $options): iterable
+    {
+        foreach ($options as $option) {
+            $group = is_array($option) ? ($option['options'] ?? null) : null;
+
+            if (is_iterable($group)) {
+                yield from $group;
+            } else {
+                yield $option;
+            }
+        }
+    }
+
+    /**
+     * Current values of the filters another one depends on, keyed by field.
+     *
+     * @param  array<array-key, mixed>  $depends
+     * @return array<string, mixed>
+     */
+    private function dependsValues(array $depends): array
+    {
+        $values = [];
+
+        foreach ($depends as $field) {
+            if (! is_string($field)) {
+                continue;
+            }
+
+            $record = $this->context->state()->filters[$field] ?? null;
+            $definition = Arr::first(
+                $this->context->declaredFilters(),
+                fn (FilterBase $filter): bool => FilterBag::matchesDefinition($filter, $field),
+            );
+
+            // The value comes from the request: only the shape its own filter accepts reaches the closure.
+            $values[$field] = $definition !== null && FilterBag::isRecord($record)
+                ? FilterBag::forDefinition($definition, $record)['value'] ?? null
+                : null;
+        }
+
+        return $values;
     }
 }

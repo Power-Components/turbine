@@ -199,3 +199,40 @@ it('ignores server-only state keys sent in the request', function () {
         ->and($state->isExporting)->toBeFalse()
         ->and($state->ignoreTablePrefix)->toBeTrue();
 });
+
+/** @param  array<string, mixed>  $query */
+function perPageFor(array $query, ?Footer $footer = null): int
+{
+    return turbineGrid()
+        ->setUp($footer ? [$footer] : [])
+        ->fromRequest(Request::create('/grid', 'GET', $query))
+        ->envelope()->meta->pagination->perPage;
+}
+
+it('lets the client pick a page size the footer declares', function (array $query) {
+    expect(perPageFor($query, (new Footer())->showPerPage(1, [1, 2, 4])))->toBe(2);
+})->with([
+    'nested' => [['turbine' => ['perPage' => '2']]],
+    'flat' => [['perPage' => '2']],
+]);
+
+it('keeps the server page size when the client asks for one the footer does not declare', function (mixed $perPage) {
+    expect(perPageFor(['turbine' => ['perPage' => $perPage]], (new Footer())->showPerPage(1, [1, 2, 4])))->toBe(1);
+})->with([
+    'too many' => ['1000'],
+    'everything' => ['0'],
+    'negative' => ['-1'],
+    'text' => ['2 OR 1=1'],
+    'list' => [['2']],
+    'empty' => [''],
+]);
+
+it('ignores the client page size when the grid declares no choices', function () {
+    expect(perPageFor(['turbine' => ['perPage' => '2']]))->toBe(5);
+});
+
+it('caps a declared "all" at max_per_page', function () {
+    config()->set('turbine.max_per_page', 3);
+
+    expect(perPageFor(['turbine' => ['perPage' => '0']], (new Footer())->showPerPage(1, [1, 0])))->toBe(3);
+});

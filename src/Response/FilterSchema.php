@@ -12,6 +12,8 @@ final readonly class FilterSchema implements \JsonSerializable
         public ?string $searchKey = null,
         /** @var list<string> */
         public array $searchExamples = [],
+        /** @var list<array{value: bool|float|int|string, label: string}>|null null when the filter has no list of options */
+        public ?array $options = null,
     ) {}
 
     /** @return array<string, mixed> */
@@ -24,6 +26,7 @@ final readonly class FilterSchema implements \JsonSerializable
             'title' => $this->title,
             'searchKey' => $this->searchKey,
             'searchExamples' => $this->searchExamples,
+            'options' => $this->options,
         ];
     }
 
