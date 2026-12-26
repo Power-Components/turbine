@@ -33,10 +33,9 @@ class ModelProcessor extends DataSourceBase
                 new Pipelines\ColumnRawQueries($this->component),
                 new Pipelines\SelectColumns($this->component, $this->isExport),
                 new Pipelines\Sorting($this->component),
+                new Pipelines\TransformQuery($this->component),
             ])
             ->thenReturn();
-
-        $query = $this->component->transformQuery($query);
 
         $paginate = app(Pipeline::class)
             ->send($query)

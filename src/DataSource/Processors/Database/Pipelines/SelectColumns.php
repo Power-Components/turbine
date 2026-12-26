@@ -27,7 +27,7 @@ class SelectColumns
         /** @var EloquentBuilder<Model>|QueryBuilder $query */
         $baseQuery = $query instanceof EloquentBuilder ? $query->getQuery() : $query;
 
-        if (filled($baseQuery->columns) || filled($baseQuery->joins)) {
+        if (filled($baseQuery->columns) || filled($baseQuery->joins) || ! is_string($baseQuery->from)) {
             return $next($query);
         }
 

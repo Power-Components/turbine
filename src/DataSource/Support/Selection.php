@@ -34,20 +34,12 @@ final class Selection
         }
 
         /** @var EloquentBuilder<Model>|QueryBuilder $query */
-        $query = $context->transformQuery(Turbine::applyColumnRawQueries($context, Turbine::applySoftDeletes($context, Turbine::applyFilters($context, $datasource))));
+        $query = Turbine::applyTransformQuery($context, Turbine::applyColumnRawQueries($context, Turbine::applySoftDeletes($context, Turbine::applyFilters($context, $datasource))));
         $base = $query instanceof EloquentBuilder ? $query->getQuery() : $query;
 
-        // Laravel leaves HAVING out of a delete, and a condition only reaches the first part of a UNION:
-        // both would act on rows the user did not select.
-        if ($base->havings || $base->unions) {
-            throw new LogicException('selectedQuery() does not support a query with HAVING or UNION.');
-        }
-
-        // As one group, so an orWhere() of the grid does not let rows around the conditions below.
-        if ($base->wheres !== []) {
-            $group = $base->forNestedWhere();
-            $group->wheres = $base->wheres;
-            $base->wheres = [['type' => 'Nested', 'query' => $group, 'boolean' => 'and']];
+        // Laravel leaves HAVING out of a delete, which would then reach rows the user did not select.
+        if ($base->havings) {
+            throw new LogicException('selectedQuery() does not support a query with HAVING.');
         }
 
         $table = Sql::tableName($query);

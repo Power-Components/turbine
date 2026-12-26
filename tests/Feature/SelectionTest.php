@@ -144,9 +144,17 @@ it('refuses a query that a delete would widen', function (\Closure $datasource) 
     selectionTurbine($datasource)->state(['selected' => [1]])->selectedQuery();
 })->with([
     'having' => [fn () => Dish::query()->groupBy('id')->having('price', '>', 20)],
-    'union' => [fn () => Dish::query()->where('id', 1)->union(Dish::query()->where('id', 2))],
     'collection' => [fn () => collect([['id' => 1, 'name' => 'Sushi']])],
 ])->throws(LogicException::class);
+
+it('acts on the selected rows of every part of a UNION', function () {
+    $query = fn (array $selected) => selectionTurbine(fn () => Dish::query()->where('id', 1)->union(Dish::query()->where('id', 2)))
+        ->state(['selected' => $selected])->selectedQuery();
+
+    expect($query([2, 3])->pluck('id')->all())->toBe([2])
+        ->and($query(['*', 1])->delete())->toBe(1)
+        ->and(Dish::query()->orderBy('id')->pluck('id')->all())->toBe([1, 3, 4, 5]);
+});
 
 it('leaves out the rows a checkbox rule blocks, also when the request names them', function () {
     expect(selectedIds(new GuardedDishes(), ['*']))->toBe([1, 2, 3])

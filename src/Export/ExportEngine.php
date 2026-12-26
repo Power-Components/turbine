@@ -14,6 +14,7 @@ use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines;
 use PowerComponents\Turbine\DataSource\Support\Sql;
 use PowerComponents\Turbine\Export\Drivers\{CsvExporter, ExportDriverInterface, XlsExporter};
 use PowerComponents\Turbine\Support\ColumnDefinition;
+use PowerComponents\Turbine\Turbine;
 
 class ExportEngine
 {
@@ -159,9 +160,6 @@ class ExportEngine
             ->thenReturn();
 
         $query = $datasourceQuery
-            ->when(! empty($filtered), function ($query) use ($property, $filtered) {
-                return $query->whereIn($property('primaryKey'), $filtered);
-            })
             ->when($state->sortField, function ($query) use ($context, $state, $queryOptions) {
                 $sortField = $queryOptions['sortField'] ?? $state->sortField;
 
@@ -187,7 +185,12 @@ class ExportEngine
             });
 
         /** @var Builder<Model> $scoped */
-        $scoped = $context->transformQuery($query);
+        $scoped = Turbine::applyTransformQuery($context, $query);
+
+        if (! empty($filtered)) {
+            $scoped->whereIn($property('primaryKey'), $filtered);
+        }
+
         $results = $scoped->cursor();
 
         $dataTransformer = new DataTransformer($context);
