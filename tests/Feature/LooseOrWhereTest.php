@@ -86,3 +86,75 @@ it('does not touch the query the datasource keeps', function () {
         ->and($query->toSql())->toBe($sql)
         ->and($query->getBindings())->toBe([9, 'Coxinha']);
 });
+
+it('narrows the rows of datasource() and transformQuery() with the search', function (Closure $datasource, Closure $transformQuery, array $shown, array $found) {
+    $names = function (array $state) use ($datasource, $transformQuery): array {
+        $context = new ArrayGridContext(
+            state: State::fromArray(['tableName' => 'dishes', 'sortField' => 'id', ...$state]),
+            datasourceResolver: $datasource,
+            fields: turbineFields(),
+            columns: turbineColumns(),
+            transformQueryResolver: $transformQuery,
+        );
+
+        $exported = (new ExportEngine())->prepareDataset($context, [])->pluck('name')->all();
+
+        expect(array_column(Response::make($context)->toArray()['data'], 'name'))->toBe($exported);
+
+        return $exported;
+    };
+
+    expect($names([]))->toBe($shown)
+        ->and($names(['search' => 'pastel']))->toBe($found);
+})->with([
+    'loose or' => [
+        fn () => Dish::query()->where('price', '>', 9),
+        fn ($query) => $query->where('name', 'Pastel de Nata')->orWhere('name', 'Pizza')->orWhere('name', 'Coxinha'),
+        ['Pastel de Nata', 'Pizza'],
+        ['Pastel de Nata'],
+    ],
+    'raw or' => [
+        fn () => DB::table('dishes')->where('price', '>', 9),
+        fn ($query) => $query->whereRaw('name = ? or name = ?', ['Pastel de Nata', 'Pizza']),
+        ['Pastel de Nata', 'Pizza'],
+        ['Pastel de Nata'],
+    ],
+    'more rows than the datasource' => [
+        fn () => Dish::query()->where('price', '<', 15)->where('in_stock', true),
+        fn ($query) => $query->orWhere('price', 45),
+        ['Pastel de Nata', 'Pizza'],
+        ['Pastel de Nata'],
+    ],
+    'only the hook has conditions' => [
+        fn () => Dish::query(),
+        fn ($query) => $query->orWhere('price', 45)->orWhere('price', 10),
+        ['Pastel de Nata', 'Pizza'],
+        ['Pastel de Nata'],
+    ],
+    'not' => [
+        fn () => Dish::query()->where('name', 'Pizza'),
+        fn ($query) => $query->orWhereNot('price', '>', 10),
+        ['Pastel de Nata', 'Pizza', 'Coxinha'],
+        ['Pastel de Nata'],
+    ],
+    'another query' => [
+        fn () => Dish::query()->where('price', '>', 9),
+        fn ($query) => DB::query()->fromSub($query->reorder(), 'dishes')->where('name', 'Pastel de Nata')->orWhere('name', 'Pizza')->orderBy('id'),
+        ['Pastel de Nata', 'Pizza'],
+        ['Pastel de Nata'],
+    ],
+]);
+
+it('keeps the raw condition of a column inside the search', function () {
+    $column = Column::make('Price', 'price');
+    $column->rawQueries[] = ['method' => 'whereRaw', 'sql' => 'price = ? or price = ?', 'bindings' => [10, 45]];
+
+    $context = new ArrayGridContext(
+        state: State::fromArray(['tableName' => 'dishes', 'search' => 'pastel']),
+        datasourceResolver: fn () => Dish::query(),
+        fields: turbineFields(),
+        columns: [Column::make('Name', 'name')->searchable(), $column],
+    );
+
+    expect(array_column(Response::make($context)->toArray()['data'], 'name'))->toBe(['Pastel de Nata']);
+});

@@ -191,6 +191,16 @@ class Sql
         return $version;
     }
 
+    /** @param  EloquentBuilder<Model>|QueryBuilder|Relation<Model, Model, mixed>  $query */
+    public static function baseQuery(EloquentBuilder|QueryBuilder|Relation $query): QueryBuilder
+    {
+        return match (true) {
+            $query instanceof QueryBuilder => $query,
+            $query instanceof Relation => $query->getBaseQuery(),
+            default => $query->getQuery(),
+        };
+    }
+
     /**
      * Turns the conditions of the query into one group. With a loose orWhere() among them, a condition
      * added later would only apply to the last one.
@@ -199,12 +209,7 @@ class Sql
      */
     public static function groupWheres(EloquentBuilder|QueryBuilder|Relation $query): void
     {
-        $base = match (true) {
-            $query instanceof QueryBuilder => $query,
-            $query instanceof Relation => $query->getBaseQuery(),
-            default => $query->getQuery(),
-        };
-
+        $base = self::baseQuery($query);
         $group = $base->forNestedWhere();
         $group->mergeWheres($base->wheres, $base->getRawBindings()['where']);
         $base->wheres = [];

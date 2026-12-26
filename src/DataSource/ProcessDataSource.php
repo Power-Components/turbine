@@ -67,6 +67,10 @@ class ProcessDataSource
             if ($this->datasource instanceof EloquentBuilder || $this->datasource instanceof QueryBuilder || $this->datasource instanceof Relation) {
                 $this->datasource = clone $this->datasource;
                 Sql::groupWheres($this->datasource);
+
+                // TransformQuery tells these conditions from the ones of the filters by this mark.
+                $base = Sql::baseQuery($this->datasource);
+                $base->wheres = array_map(fn (array $where): array => [...$where, 'datasource' => true], $base->wheres);
             }
         }
 

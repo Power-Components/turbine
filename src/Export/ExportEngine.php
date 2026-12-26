@@ -14,6 +14,7 @@ use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines;
 use PowerComponents\Turbine\DataSource\Support\Sql;
 use PowerComponents\Turbine\Export\Drivers\{CsvExporter, ExportDriverInterface, XlsExporter};
 use PowerComponents\Turbine\Support\ColumnDefinition;
+use PowerComponents\Turbine\Turbine;
 
 class ExportEngine
 {
@@ -184,10 +185,9 @@ class ExportEngine
             });
 
         /** @var Builder<Model> $scoped */
-        $scoped = $context->transformQuery($query);
+        $scoped = Turbine::applyTransformQuery($context, $query);
 
         if (! empty($filtered)) {
-            Sql::groupWheres($scoped);
             $scoped->whereIn($property('primaryKey'), $filtered);
         }
 

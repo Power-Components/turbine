@@ -66,6 +66,11 @@ class ColumnRawQueries
         $resolvedBindings = $this->resolveBindings($bindings);
 
         if ($resolvedSql) {
+            // The SQL may hold an OR of its own.
+            if ($method === 'whereRaw') {
+                $resolvedSql = "({$resolvedSql})";
+            }
+
             $query->{$method}($resolvedSql, $resolvedBindings);
         }
     }
