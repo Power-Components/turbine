@@ -10,7 +10,7 @@ use PowerComponents\Turbine\Components\Filters\FilterBase;
 use PowerComponents\Turbine\Components\SetUp\{Cache, Detail, Exportable, FilterBuilder, Footer, Header, Responsive};
 use PowerComponents\Turbine\Contracts\{Context, DataSourceProcessor};
 use PowerComponents\Turbine\DataSource\DataSourceManager;
-use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines\{ColumnRawQueries, Filters, SoftDeletes};
+use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines\{ColumnRawQueries, Filters, SoftDeletes, TransformQuery};
 use PowerComponents\Turbine\DataSource\Support\Sql;
 use PowerComponents\Turbine\Response\GridResponse;
 use PowerComponents\Turbine\Support\FilterBag;
@@ -100,6 +100,11 @@ final class Turbine
     public static function applyColumnRawQueries(Context $context, mixed $query): mixed
     {
         return app(Pipeline::class)->send($query)->through([new ColumnRawQueries($context)])->thenReturn();
+    }
+
+    public static function applyTransformQuery(Context $context, mixed $query): mixed
+    {
+        return app(Pipeline::class)->send($query)->through([new TransformQuery($context)])->thenReturn();
     }
 
     public static function sanitizeSortDirection(?string $direction): string

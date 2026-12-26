@@ -2,7 +2,11 @@
 
 namespace PowerComponents\Turbine\DataSource;
 
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use PowerComponents\Turbine\Contracts\Context;
+use PowerComponents\Turbine\DataSource\Support\Sql;
 use Throwable;
 
 class ProcessDataSource
@@ -23,11 +27,7 @@ class ProcessDataSource
 
     public function resolveDatasource(): mixed
     {
-        if (is_null($this->datasource)) {
-            $this->datasource = $this->component->datasource($this->properties);
-        }
-
-        $datasource = $this->datasource;
+        $datasource = $this->load();
 
         /** @var DataSourceManager $manager */
         $manager = app(DataSourceManager::class);
@@ -47,11 +47,8 @@ class ProcessDataSource
      */
     public function get(bool $isExport = false): array
     {
-        if (is_null($this->datasource)) {
-            $this->datasource = $this->component->datasource($this->properties);
-        }
-
-        $datasource = is_object($this->datasource) ? clone $this->datasource : $this->datasource;
+        $datasource = $this->load();
+        $datasource = is_object($datasource) ? clone $datasource : $datasource;
 
         /** @var DataSourceManager $manager */
         $manager = app(DataSourceManager::class);
@@ -59,5 +56,29 @@ class ProcessDataSource
         $processor = $manager->resolveProcessor($datasource, $this->component, $isExport);
 
         return $processor->process($this->properties, $datasource);
+    }
+
+    /** Every query of the grid starts here, so its own conditions become one group before any other is added. */
+    private function load(): mixed
+    {
+        if (is_null($this->datasource)) {
+            $this->datasource = $this->component->datasource($this->properties);
+
+            if ($this->datasource instanceof EloquentBuilder || $this->datasource instanceof QueryBuilder || $this->datasource instanceof Relation) {
+                $this->datasource = clone $this->datasource;
+
+                if (Sql::baseQuery($this->datasource)->unions) {
+                    $this->datasource = Sql::asTable($this->datasource, $this->component->state()->primaryKey);
+                }
+
+                Sql::groupWheres($this->datasource);
+
+                // TransformQuery tells these conditions from the ones of the filters by this mark.
+                $base = Sql::baseQuery($this->datasource);
+                $base->wheres = array_map(fn (array $where): array => [...$where, 'datasource' => true], $base->wheres);
+            }
+        }
+
+        return $this->datasource;
     }
 }

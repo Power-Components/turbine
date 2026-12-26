@@ -9,10 +9,11 @@ use Illuminate\Pipeline\Pipeline;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use PowerComponents\Turbine\Column;
+use PowerComponents\Turbine\{Column, Turbine};
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\ProcessDataSource;
 use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines\SoftDeletes;
+use PowerComponents\Turbine\DataSource\Support\Sql;
 use stdClass;
 use Stringable;
 
@@ -135,7 +136,7 @@ final class EditCell
         }
 
         $datasource = ProcessDataSource::make($context)->resolveDatasource();
-        $query = $context->transformQuery(is_array($datasource) ? collect($datasource) : $datasource);
+        $query = Turbine::applyTransformQuery($context, is_array($datasource) ? collect($datasource) : $datasource);
 
         if ($query instanceof Collection) {
             $row = $query->first(function ($row) use ($context, $id) {
@@ -146,7 +147,7 @@ final class EditCell
         } elseif ($query instanceof EloquentBuilder || $query instanceof QueryBuilder) {
             /** @var EloquentBuilder<Model>|QueryBuilder $query */
             $query = app(Pipeline::class)->send($query)->through([new SoftDeletes($context)])->thenReturn();
-            $row = $query->where($context->state()->primaryKey, $id)->first();
+            $row = Sql::findRow($query, $context->state()->primaryKey, $id);
         } else {
             return null;
         }

@@ -4,6 +4,7 @@ namespace PowerComponents\Turbine\DataSource\Support;
 
 use Exception;
 use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model};
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\{DB, Schema};
@@ -207,5 +208,70 @@ class Sql
         }
 
         return $version;
+    }
+
+    /** @param  EloquentBuilder<Model>|QueryBuilder|Relation<Model, Model, mixed>  $query */
+    public static function baseQuery(EloquentBuilder|QueryBuilder|Relation $query): QueryBuilder
+    {
+        return match (true) {
+            $query instanceof QueryBuilder => $query,
+            $query instanceof Relation => $query->getBaseQuery(),
+            default => $query->getQuery(),
+        };
+    }
+
+    /**
+     * The same rows, read as a table that keeps its name. Conditions then reach the groups of a GROUP BY,
+     * or the rows of every part of a UNION, which can also be changed through the result.
+     *
+     * @param  EloquentBuilder<Model>|QueryBuilder|Relation<Model, Model, mixed>  $query
+     * @return EloquentBuilder<Model>|QueryBuilder|Relation<Model, Model, mixed>
+     */
+    public static function asTable(EloquentBuilder|QueryBuilder|Relation $query, string $key = 'id'): EloquentBuilder|QueryBuilder|Relation
+    {
+        $builder = $query instanceof Relation ? $query->getQuery() : $query;
+        $alias = self::tableName($builder) ?? 'grid';
+        $base = self::baseQuery($builder);
+
+        $outer = $base->unions
+            ? UnionQuery::make($builder, $alias, $key)
+            : $base->newQuery()->fromSub(clone ($builder instanceof QueryBuilder ? $builder : $builder->toBase()), $alias);
+
+        if ($builder instanceof QueryBuilder) {
+            return $outer;
+        }
+
+        // The global scopes are already inside.
+        $builder->setQuery($outer)->withoutGlobalScopes();
+
+        return $query;
+    }
+
+    /**
+     * The row with this key, among the ones of the query.
+     *
+     * @param  EloquentBuilder<Model>|QueryBuilder  $query
+     */
+    public static function findRow(EloquentBuilder|QueryBuilder $query, string $key, string $id): ?object
+    {
+        $query->where($key, $id);
+        $base = self::baseQuery($query);
+
+        return $base instanceof UnionQuery ? $base->row($query) : $query->first();
+    }
+
+    /**
+     * Turns the conditions of the query into one group. With a loose orWhere() among them, a condition
+     * added later would only apply to the last one.
+     *
+     * @param  EloquentBuilder<Model>|QueryBuilder|Relation<Model, Model, mixed>  $query
+     */
+    public static function groupWheres(EloquentBuilder|QueryBuilder|Relation $query): void
+    {
+        $base = self::baseQuery($query);
+        $group = $base->forNestedWhere();
+        $group->mergeWheres($base->wheres, $base->getRawBindings()['where']);
+        $base->wheres = [];
+        $base->setBindings([])->addNestedWhereQuery($group);
     }
 }
