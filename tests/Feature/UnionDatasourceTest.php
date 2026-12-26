@@ -141,13 +141,14 @@ it('filters, searches and sorts by columns the union does not select', function 
     ))->toArray()['data'], 'name');
 
     expect($names([]))->toBe(['Pastel de Nata', 'Pastel de Belém', 'Sushi'])
+        ->and($names(['sortField' => 'id']))->toEqualCanonicalizing(['Sushi', 'Pastel de Nata', 'Pastel de Belém'])
         ->and($names(['search' => 'pastel']))->toBe(['Pastel de Nata', 'Pastel de Belém'])
         ->and($names(['filters' => ['price' => ['type' => 'number', 'value' => ['start' => 15]]]]))->toBe(['Pastel de Belém', 'Sushi']);
 })->with([
     'Eloquent' => [fn () => Dish::query()->select('id', 'name')->whereIn('id', [1, 2])
         ->union(Dish::query()->select('id', 'name')->whereIn('id', [3, 4]))],
     'query builder' => [fn () => DB::table('dishes')->select('dishes.id', 'dishes.name')->where('id', 1)->orWhere('id', 2)
-        ->unionAll(DB::table('dishes')->select('id', 'name')->where('id', 3)->orWhere('id', 4))],
+        ->unionAll(DB::table('dishes')->select('id', 'name')->where('id', 4)->orWhere('id', 3))],
     'raw select' => [fn () => Dish::query()->selectRaw("dishes.id, coalesce(dishes.name, 'a, b') as name")->whereIn('id', [1, 2])
         ->union(Dish::query()->selectRaw('id, name')->whereIn('id', [3])->union(Dish::query()->selectRaw('id, name')->where('id', 4)))],
     'every column' => [fn () => Dish::query()->whereIn('id', [1, 2])->union(DB::table('dishes')->whereIn('id', [3, 4]))],
@@ -232,15 +233,62 @@ it('refuses to change a union whose key is not a column of the table', function 
 });
 
 it('stamps updated_at through a union', function () {
+    createDrinks();
     Schema::table('dishes', fn (Blueprint $table) => $table->timestamps());
+    Schema::table('drinks', fn (Blueprint $table) => $table->timestamps());
 
     $stamped = new class() extends Dish
     {
         public $timestamps = true;
     };
 
-    ProcessDataSource::make(turbineContext([], fn () => $stamped->newQuery()->where('id', 1)->union($stamped->newQuery()->where('id', 2))))
-        ->resolveDatasource()->update(['name' => 'Changed']);
+    ProcessDataSource::make(turbineContext([], fn () => $stamped->newQuery()->select('id', 'price')->where('id', 1)->union(Drink::query()->select('id', 'id as price')->where('id', 9))))
+        ->resolveDatasource()->update(['created_at' => '2026-01-01 00:00:00']);
 
-    expect(Dish::query()->whereNotNull('updated_at')->where('name', 'Changed')->orderBy('id')->pluck('id')->all())->toBe([1, 2]);
+    expect(Dish::query()->whereNotNull('updated_at')->whereNotNull('created_at')->pluck('id')->all())->toBe([1])
+        ->and(Drink::query()->whereNotNull('updated_at')->whereNotNull('created_at')->pluck('id')->all())->toBe([9]);
+});
+
+it('shows no row of a table without a trash among the trashed ones', function () {
+    createDrinks();
+    TrashableDrink::query()->whereKey(9)->delete();
+
+    $context = new ArrayGridContext(
+        state: new State(sortField: 'id', softDeletes: 'onlyTrashed', tableName: 'drinks'),
+        datasourceResolver: fn () => TrashableDrink::query()->select('id', 'label as name')->union(Dish::query()->select('id', 'name')),
+        fields: (new Fields())->add('id')->add('name'),
+        columns: [Column::make('Id', 'id'), Column::make('Name', 'name')],
+    );
+
+    expect(array_column(Response::make($context)->toArray()['data'], 'name'))->toBe(['Tea']);
+});
+
+it('orders the whole union by the raw order of a column', function () {
+    $column = Column::make('Name', 'name');
+    $column->rawQueries[] = ['method' => 'orderByRaw', 'sql' => 'name asc'];
+
+    $context = new ArrayGridContext(
+        state: State::fromArray(['tableName' => 'dishes']),
+        datasourceResolver: fn () => Dish::query()->select('id', 'name')->where('id', 1)->union(Dish::query()->select('id', 'name')->whereIn('id', [4, 5])),
+        fields: (new Fields())->add('id')->add('name'),
+        columns: [$column],
+    );
+
+    expect(array_column(Response::make($context)->toArray()['data'], 'name'))->toBe(['Coxinha', 'Pizza', 'Sushi']);
+});
+
+it('joins a table by a column the union does not select', function () {
+    Schema::dropIfExists('offers');
+    Schema::create('offers', fn (Blueprint $table) => $table->integer('dish_price'));
+    DB::table('offers')->insert(['dish_price' => 45]);
+
+    $context = new ArrayGridContext(
+        state: State::fromArray(['tableName' => 'dishes']),
+        datasourceResolver: fn () => Dish::query()->select('id', 'name')->where('id', 1)->union(Dish::query()->select('id', 'name')->where('id', 4)),
+        fields: (new Fields())->add('id')->add('name'),
+        columns: [Column::make('Id', 'id'), Column::make('Name', 'name')],
+        transformQueryResolver: fn ($query) => $query->join('offers', 'offers.dish_price', '=', 'dishes.price'),
+    );
+
+    expect(array_column(Response::make($context)->toArray()['data'], 'name'))->toBe(['Pizza']);
 });
