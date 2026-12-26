@@ -75,6 +75,7 @@ class ActionsResolver
             visible: $desc->visible,
             disabled: $desc->disabled,
             attributes: $desc->attributes,
+            confirm: $desc->confirm,
         );
     }
 
@@ -130,6 +131,9 @@ class ActionsResolver
             visible: $visible,
             disabled: isset($attributes['disabled']),
             attributes: $attributes,
+            confirm: $visible && $button->confirm !== null
+                ? ['message' => $button->confirm, 'prompt' => $button->confirmValue]
+                : null,
         );
     }
 

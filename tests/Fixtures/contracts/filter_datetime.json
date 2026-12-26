@@ -80,7 +80,8 @@
             "column": "event_at",
             "title": "",
             "searchKey": null,
-            "searchExamples": []
+            "searchExamples": [],
+            "options": null
         }
     ]
 }

@@ -9,6 +9,7 @@ final class DescriptorData
 {
     /**
      * @param  array<string, mixed>  $attributes
+     * @param  array{message: string, prompt: string|null}|null  $confirm
      */
     public function __construct(
         public string $id,
@@ -18,5 +19,6 @@ final class DescriptorData
         public bool $visible,
         public bool $disabled,
         public ?array $attributes,
+        public ?array $confirm = null,
     ) {}
 }

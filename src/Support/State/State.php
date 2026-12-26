@@ -13,7 +13,7 @@ final readonly class State
      *
      * @var list<string>
      */
-    public const array CLIENT_KEYS = ['search', 'sortField', 'sortDirection', 'multiSort', 'sortArray', 'filters', 'filterBuilder'];
+    public const array CLIENT_KEYS = ['search', 'sortField', 'sortDirection', 'multiSort', 'sortArray', 'filters', 'filterBuilder', 'perPage'];
 
     /**
      * @param  array<string, string>  $sortArray
@@ -150,7 +150,7 @@ final readonly class State
      */
     public static function requestPayload(Request $request, string $key = 'turbine'): array
     {
-        $flatKeys = ['search', 'sortField', 'sortDirection', 'filters', 'sortArray', 'filterBuilder'];
+        $flatKeys = ['search', 'sortField', 'sortDirection', 'filters', 'sortArray', 'filterBuilder', 'perPage'];
         $flat = [];
         foreach ($flatKeys as $flatKey) {
             if ($request->has($flatKey)) {

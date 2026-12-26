@@ -80,7 +80,17 @@
             "column": "name",
             "title": "",
             "searchKey": null,
-            "searchExamples": []
+            "searchExamples": [],
+            "options": [
+                {
+                    "value": "Sushi",
+                    "label": "Sushi (raw)"
+                },
+                {
+                    "value": "Pizza",
+                    "label": "Pizza (baked)"
+                }
+            ]
         }
     ]
 }

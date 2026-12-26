@@ -108,6 +108,7 @@ final class ButtonMacros
         Button::macro('confirm', function (?string $message = null): Button {
             $this->confirm = $message ?? 'Are you sure you want to perform this action?';
             $this->confirmIsPrompt = false;
+            $this->confirmValue = null;
 
             return $this;
         });
@@ -116,6 +117,7 @@ final class ButtonMacros
             $confirmValue = trim($confirmValue);
             $this->confirm = $message ?? "Are you sure you want to perform this action?\nType {$confirmValue} to confirm";
             $this->confirmIsPrompt = true;
+            $this->confirmValue = $confirmValue;
 
             return $this;
         });

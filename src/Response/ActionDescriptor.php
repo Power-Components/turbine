@@ -6,6 +6,7 @@ readonly class ActionDescriptor implements \JsonSerializable
 {
     /**
      * @param  array<string, mixed>  $attributes
+     * @param  array{message: string, prompt: string|null}|null  $confirm  `prompt` is the text the user must type; null means a plain yes/no
      */
     public function __construct(
         public string $id,
@@ -15,6 +16,7 @@ readonly class ActionDescriptor implements \JsonSerializable
         public bool $visible,
         public bool $disabled,
         public ?array $attributes,
+        public ?array $confirm = null,
     ) {}
 
     /** @return array<string, mixed> */
@@ -28,6 +30,7 @@ readonly class ActionDescriptor implements \JsonSerializable
             'visible' => $this->visible,
             'disabled' => $this->disabled,
             'attributes' => $this->attributes,
+            'confirm' => $this->confirm,
         ];
     }
 
