@@ -5,6 +5,7 @@ namespace PowerComponents\Turbine\DataSource\Processors\Database\Handlers;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model, RelationNotFoundException};
 use Illuminate\Database\Query\{Builder as QueryBuilder, JoinClause};
+use Illuminate\Support\Arr;
 use PowerComponents\Turbine\Column;
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines\ColumnRawQueries;
@@ -34,9 +35,9 @@ class SearchHandler implements SearchHandlerContract
         $hasRelationSearch = count($this->component->relationSearch()) && $query instanceof EloquentBuilder;
 
         $query->where(function (EloquentBuilder|QueryBuilder $subQuery) use ($query, $search, $hasRelationSearch) {
-            /** @var string $modelTable */
-            $modelTable = $subQuery instanceof QueryBuilder ? $subQuery->from : $subQuery->getModel()->getTable();
-            $columnList = $this->getColumnList($subQuery, $modelTable);
+            $columnList = $hasRelationSearch && $subQuery instanceof EloquentBuilder
+                ? $this->getColumnList($subQuery, $subQuery->getModel()->getTable())
+                : [];
 
             // The `columns` property is mass-assignable and hydrated from the
             // client snapshot, so it cannot be trusted as the search surface.
@@ -44,9 +45,9 @@ class SearchHandler implements SearchHandlerContract
             // method instead (mirrors GlobalSearch and the FilterHandler guard).
             collect(ColumnDefinition::fromList($this->component->declaredColumns()))
                 ->filter(fn (ColumnDefinition $column): bool => $column->searchable)
-                ->each(function (ColumnDefinition $column) use ($subQuery, $search, $columnList, $hasRelationSearch) {
+                ->each(function (ColumnDefinition $column) use ($query, $subQuery, $search, $columnList, $hasRelationSearch) {
                     $field = $column->dataFieldOrField();
-                    [$table, $field] = $this->splitField($subQuery, $field);
+                    [$table, $field] = $this->splitField($query, $field);
                     $search = $this->getBeforeSearchMethod($field, $search);
 
                     if (empty($table)) {
@@ -173,8 +174,15 @@ class SearchHandler implements SearchHandlerContract
      * @return array{string|null, string} */
     protected function splitField(EloquentBuilder|QueryBuilder $query, string $field): array
     {
-        $from = $query instanceof QueryBuilder ? $query->from : $query->getModel()->getTable();
-        $table = is_string($from) ? $from : null;
+        $from = $query instanceof QueryBuilder ? $query->from : $query->getQuery()->from;
+
+        // `dishes as d` is only known as `d`. A subquery has no name to read here, so its columns go unqualified,
+        // except in a model, where it usually takes the name of the table.
+        $table = match (true) {
+            is_string($from) => Arr::last(preg_split('/\s+as\s+/i', $from) ?: []),
+            $query instanceof EloquentBuilder => $query->getModel()->getTable(),
+            default => null,
+        };
 
         if (str_contains($field, '.')) {
             $explodeField = explode('.', $field);
