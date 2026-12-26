@@ -159,9 +159,6 @@ class ExportEngine
             ->thenReturn();
 
         $query = $datasourceQuery
-            ->when(! empty($filtered), function ($query) use ($property, $filtered) {
-                return $query->whereIn($property('primaryKey'), $filtered);
-            })
             ->when($state->sortField, function ($query) use ($context, $state, $queryOptions) {
                 $sortField = $queryOptions['sortField'] ?? $state->sortField;
 
@@ -188,6 +185,12 @@ class ExportEngine
 
         /** @var Builder<Model> $scoped */
         $scoped = $context->transformQuery($query);
+
+        if (! empty($filtered)) {
+            Sql::groupWheres($scoped);
+            $scoped->whereIn($property('primaryKey'), $filtered);
+        }
+
         $results = $scoped->cursor();
 
         $dataTransformer = new DataTransformer($context);

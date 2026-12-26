@@ -4,6 +4,7 @@ namespace PowerComponents\Turbine\DataSource\Support;
 
 use Exception;
 use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model};
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\{DB, Schema};
 
@@ -188,5 +189,25 @@ class Sql
         }
 
         return $version;
+    }
+
+    /**
+     * Turns the conditions of the query into one group. With a loose orWhere() among them, a condition
+     * added later would only apply to the last one.
+     *
+     * @param  EloquentBuilder<Model>|QueryBuilder|Relation<Model, Model, mixed>  $query
+     */
+    public static function groupWheres(EloquentBuilder|QueryBuilder|Relation $query): void
+    {
+        $base = match (true) {
+            $query instanceof QueryBuilder => $query,
+            $query instanceof Relation => $query->getBaseQuery(),
+            default => $query->getQuery(),
+        };
+
+        $group = $base->forNestedWhere();
+        $group->mergeWheres($base->wheres, $base->getRawBindings()['where']);
+        $base->wheres = [];
+        $base->setBindings([])->addNestedWhereQuery($group);
     }
 }

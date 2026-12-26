@@ -13,6 +13,7 @@ use PowerComponents\Turbine\Column;
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\ProcessDataSource;
 use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines\SoftDeletes;
+use PowerComponents\Turbine\DataSource\Support\Sql;
 use stdClass;
 use Stringable;
 
@@ -146,6 +147,7 @@ final class EditCell
         } elseif ($query instanceof EloquentBuilder || $query instanceof QueryBuilder) {
             /** @var EloquentBuilder<Model>|QueryBuilder $query */
             $query = app(Pipeline::class)->send($query)->through([new SoftDeletes($context)])->thenReturn();
+            Sql::groupWheres($query);
             $row = $query->where($context->state()->primaryKey, $id)->first();
         } else {
             return null;
