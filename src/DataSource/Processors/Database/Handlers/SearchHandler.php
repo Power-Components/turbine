@@ -66,7 +66,7 @@ class SearchHandler implements SearchHandlerContract
                 $this->filterRelation($subQuery, $query, $search);
             }
 
-            (new ColumnRawQueries($this->component))->apply($subQuery, grouped: true);
+            (new ColumnRawQueries($this->component))->apply($subQuery, fn (string $method): bool => str_starts_with($method, 'orWhere'));
         });
 
         return $query;

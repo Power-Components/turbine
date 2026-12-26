@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use PowerComponents\Turbine\Contracts\Context;
-use PowerComponents\Turbine\DataSource\Support\Sql;
+use PowerComponents\Turbine\DataSource\Support\{Sql, UnionQuery};
 use PowerComponents\Turbine\Support\ColumnDefinition;
 
 /** @internal */
@@ -25,18 +25,29 @@ class ColumnRawQueries
             return $next($query);
         }
 
-        $this->apply($query, grouped: false);
+        $isGrouped = fn (string $method): bool => str_starts_with($method, 'orWhere');
+        $base = $query instanceof MorphToMany ? null : Sql::baseQuery($query);
+
+        if ($base instanceof UnionQuery) {
+            // Raw SQL names columns of the tables, which only the parts know. The order belongs to the whole.
+            $isOrder = fn (string $method): bool => str_starts_with($method, 'orderBy');
+            $base->eachPart(fn (EloquentBuilder|QueryBuilder $part) => $this->apply($part, fn (string $method): bool => ! $isGrouped($method) && ! $isOrder($method)));
+            $this->apply($query, $isOrder);
+        } else {
+            $this->apply($query, fn (string $method): bool => ! $isGrouped($method));
+        }
 
         return $next($query);
     }
 
-    public function apply(mixed $query, bool $grouped): void
+    /** @param  Closure(string): bool  $accepts */
+    public function apply(mixed $query, Closure $accepts): void
     {
         foreach (ColumnDefinition::fromList($this->component->declaredColumns()) as $column) {
             foreach ($column->rawQueries as $rawQueryConfig) {
                 $method = data_get($rawQueryConfig, 'method', 'whereRaw');
 
-                if (is_string($method) && str_starts_with($method, 'orWhere') === $grouped) {
+                if (is_string($method) && $accepts($method)) {
                     $this->executeRawQuery($query, $rawQueryConfig);
                 }
             }

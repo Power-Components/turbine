@@ -221,28 +221,21 @@ class Sql
     }
 
     /**
-     * The same rows, read as a table that keeps its name. Conditions then reach every row of a UNION, or of
-     * a GROUP BY, and a delete or an update fails instead of touching rows of the first table only.
+     * The same rows, read as a table that keeps its name. Conditions then reach the groups of a GROUP BY,
+     * or the rows of every part of a UNION, which can also be changed through the result.
      *
      * @param  EloquentBuilder<Model>|QueryBuilder|Relation<Model, Model, mixed>  $query
      * @return EloquentBuilder<Model>|QueryBuilder|Relation<Model, Model, mixed>
      */
-    public static function asTable(EloquentBuilder|QueryBuilder|Relation $query): EloquentBuilder|QueryBuilder|Relation
+    public static function asTable(EloquentBuilder|QueryBuilder|Relation $query, string $key = 'id'): EloquentBuilder|QueryBuilder|Relation
     {
         $builder = $query instanceof Relation ? $query->getQuery() : $query;
-        $table = self::tableName($builder) ?? 'grid';
-        $inner = clone ($builder instanceof QueryBuilder ? $builder : $builder->toBase());
-        $outer = $inner->newQuery();
+        $alias = self::tableName($builder) ?? 'grid';
+        $base = self::baseQuery($builder);
 
-        // An order without a limit means nothing inside a subquery, and SQL Server refuses it.
-        if ($inner->unionLimit === null && $inner->unionOffset === null) {
-            $outer->orders = $inner->unionOrders;
-            $outer->setBindings($inner->getRawBindings()['unionOrder'], 'order');
-            $inner->unionOrders = null;
-            $inner->setBindings([], 'unionOrder');
-        }
-
-        $outer->fromSub($inner, $table);
+        $outer = $base->unions
+            ? UnionQuery::make($builder, $alias, $key)
+            : $base->newQuery()->fromSub(clone ($builder instanceof QueryBuilder ? $builder : $builder->toBase()), $alias);
 
         if ($builder instanceof QueryBuilder) {
             return $outer;
@@ -252,6 +245,19 @@ class Sql
         $builder->setQuery($outer)->withoutGlobalScopes();
 
         return $query;
+    }
+
+    /**
+     * The row with this key, among the ones of the query.
+     *
+     * @param  EloquentBuilder<Model>|QueryBuilder  $query
+     */
+    public static function findRow(EloquentBuilder|QueryBuilder $query, string $key, string $id): ?object
+    {
+        $query->where($key, $id);
+        $base = self::baseQuery($query);
+
+        return $base instanceof UnionQuery ? $base->row($query) : $query->first();
     }
 
     /**

@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\Support\Sql;
-use PowerComponents\Turbine\Turbine;
 use Throwable;
 
 class ProcessDataSource
@@ -69,9 +68,7 @@ class ProcessDataSource
                 $this->datasource = clone $this->datasource;
 
                 if (Sql::baseQuery($this->datasource)->unions) {
-                    // "With trashed" removes a scope that asTable() closes in.
-                    Turbine::applySoftDeletes($this->component, $this->datasource);
-                    $this->datasource = Sql::asTable($this->datasource);
+                    $this->datasource = Sql::asTable($this->datasource, $this->component->state()->primaryKey);
                 }
 
                 Sql::groupWheres($this->datasource);

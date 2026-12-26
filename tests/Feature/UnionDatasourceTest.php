@@ -3,13 +3,13 @@
 namespace PowerComponents\Turbine\Tests\Feature;
 
 use Closure;
-use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\Eloquent\{Model, SoftDeletes};
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\{DB, Schema};
+use LogicException;
 use PowerComponents\Turbine\{Column, Fields, Response, Turbine};
 use PowerComponents\Turbine\Commands\EditCell;
-use PowerComponents\Turbine\Components\Filters\FilterNumber;
+use PowerComponents\Turbine\Components\Filters\{FilterInputText, FilterNumber};
 use PowerComponents\Turbine\DataSource\ProcessDataSource;
 use PowerComponents\Turbine\Export\ExportEngine;
 use PowerComponents\Turbine\Support\State\{ArrayGridContext, State};
@@ -20,6 +20,36 @@ use PowerComponents\Turbine\Tests\Fixtures\Models\Dish;
 class TrashableDish extends Dish
 {
     use SoftDeletes;
+}
+
+class Drink extends Model
+{
+    public $timestamps = false;
+}
+
+class TrashableDrink extends Drink
+{
+    use SoftDeletes;
+
+    protected $table = 'drinks';
+}
+
+/** Ids 4 and 5 also exist in `dishes`, 9 does not. */
+function createDrinks(): void
+{
+    Schema::dropIfExists('drinks');
+    Schema::create('drinks', function (Blueprint $table) {
+        $table->id();
+        $table->string('label');
+        $table->string('brand');
+        $table->softDeletes();
+    });
+
+    DB::table('drinks')->insert([
+        ['id' => 4, 'label' => 'Water', 'brand' => 'Fonte'],
+        ['id' => 5, 'label' => 'Juice', 'brand' => 'Pomar'],
+        ['id' => 9, 'label' => 'Tea', 'brand' => 'Folha'],
+    ]);
 }
 
 dataset('unions', [
@@ -72,11 +102,13 @@ it('edits a row of any part of a union, and none outside it', function () {
         ->and(Dish::query()->orderBy('id')->pluck('name')->all())->toBe(['Sushi', 'Pastel de Nata', 'Pastel de Belém', 'Calzone', 'Coxinha']);
 });
 
-it('refuses to delete through a union', function (Closure $datasource) {
-    $query = ProcessDataSource::make(turbineContext([], $datasource))->resolveDatasource();
+it('changes and deletes the rows of every part of a union, and no other', function (Closure $datasource) {
+    $rows = fn () => ProcessDataSource::make(turbineContext([], $datasource))->resolveDatasource();
 
-    expect(fn () => DB::transaction(fn () => $query->where('id', 1)->delete()))->toThrow(QueryException::class)
-        ->and(Dish::query()->count())->toBe(5);
+    expect($rows()->whereIn('id', [1, 4, 5])->update(['price' => 1]))->toBe(2)
+        ->and(Dish::query()->where('price', 1)->orderBy('id')->pluck('id')->all())->toBe([1, 4])
+        ->and($rows()->where('name', 'like', 'Pastel%')->delete())->toBe(2)
+        ->and(Dish::query()->orderBy('id')->pluck('id')->all())->toBe([1, 4, 5]);
 })->with('unions');
 
 it('keeps the trash state of a union', function () {
@@ -92,5 +124,123 @@ it('keeps the trash state of a union', function () {
     ))->toArray()['data'], 'name');
 
     expect($names(''))->toBe(['Pastel de Nata', 'Pastel de Belém'])
-        ->and($names('withTrashed'))->toBe(['Sushi', 'Pastel de Nata', 'Pastel de Belém']);
+        ->and($names('withTrashed'))->toBe(['Sushi', 'Pastel de Nata', 'Pastel de Belém', 'Pizza'])
+        ->and($names('onlyTrashed'))->toBe(['Sushi', 'Pizza']);
+});
+
+it('filters, searches and sorts by columns the union does not select', function (Closure $datasource) {
+    $column = Column::make('Price', 'price')->sortable();
+    $column->rawQueries[] = ['method' => 'whereRaw', 'sql' => 'dishes.price < ?', 'bindings' => [40]];
+
+    $names = fn (array $state) => array_column(Response::make(new ArrayGridContext(
+        state: State::fromArray(['tableName' => 'dishes', 'sortField' => 'price', ...$state]),
+        datasourceResolver: $datasource,
+        fields: turbineFields(),
+        columns: [Column::make('Name', 'name', 'dishes.name')->searchable(), Column::make('Stock', 'in_stock')->searchable()->hidden(), $column],
+        filters: [new FilterNumber('dishes.price'), new FilterNumber('price')],
+    ))->toArray()['data'], 'name');
+
+    expect($names([]))->toBe(['Pastel de Nata', 'Pastel de Belém', 'Sushi'])
+        ->and($names(['search' => 'pastel']))->toBe(['Pastel de Nata', 'Pastel de Belém'])
+        ->and($names(['filters' => ['price' => ['type' => 'number', 'value' => ['start' => 15]]]]))->toBe(['Pastel de Belém', 'Sushi']);
+})->with([
+    'Eloquent' => [fn () => Dish::query()->select('id', 'name')->whereIn('id', [1, 2])
+        ->union(Dish::query()->select('id', 'name')->whereIn('id', [3, 4]))],
+    'query builder' => [fn () => DB::table('dishes')->select('dishes.id', 'dishes.name')->where('id', 1)->orWhere('id', 2)
+        ->unionAll(DB::table('dishes')->select('id', 'name')->where('id', 3)->orWhere('id', 4))],
+    'raw select' => [fn () => Dish::query()->selectRaw("dishes.id, coalesce(dishes.name, 'a, b') as name")->whereIn('id', [1, 2])
+        ->union(Dish::query()->selectRaw('id, name')->whereIn('id', [3])->union(Dish::query()->selectRaw('id, name')->where('id', 4)))],
+    'every column' => [fn () => Dish::query()->whereIn('id', [1, 2])->union(DB::table('dishes')->whereIn('id', [3, 4]))],
+]);
+
+it('finds a joined column by the name its parts use', function (array $select) {
+    Schema::dropIfExists('kinds');
+    Schema::create('kinds', function (Blueprint $table) {
+        $table->integer('dish_id');
+        $table->string('name');
+    });
+    DB::table('kinds')->insert([['dish_id' => 1, 'name' => 'fish'], ['dish_id' => 2, 'name' => 'sweet'], ['dish_id' => 3, 'name' => 'sweet']]);
+
+    $part = fn (array $ids) => Dish::query()->join('kinds', 'kinds.dish_id', '=', 'dishes.id')->select($select)->whereIn('dishes.id', $ids);
+    $names = fn (array $state) => array_column(Response::make(new ArrayGridContext(
+        state: State::fromArray(['tableName' => 'dishes', 'sortField' => 'kinds.name', ...$state]),
+        datasourceResolver: fn () => $part([1, 2])->union($part([3])),
+        fields: turbineFields(),
+        columns: [Column::make('Name', 'name'), Column::make('Kind', 'kind', 'kinds.name')->searchable()->sortable()],
+    ))->toArray()['data'], 'name');
+
+    expect($names([])[0])->toBe('Sushi')
+        ->and($names(['search' => 'sweet']))->toEqualCanonicalizing(['Pastel de Nata', 'Pastel de Belém']);
+})->with([
+    'selected' => [['dishes.id', 'dishes.name', 'kinds.name as kind']],
+    'not selected' => [['dishes.id', 'dishes.name']],
+]);
+
+it('tells the rows of different tables apart', function (Closure $datasource) {
+    createDrinks();
+
+    $context = turbineContext([], $datasource, [new FilterInputText('brand')]);
+    $rows = fn () => ProcessDataSource::make($context)->resolveDatasource();
+
+    expect(array_keys(Response::make($context)->toArray()['data'][0]))->not->toContain('turbine_table')
+        ->and($rows()->orderBy('id')->orderBy('name')->pluck('name')->all())->toBe(['Sushi', 'Pizza', 'Water', 'Juice', 'Tea'])
+        // Only `drinks` has a brand.
+        ->and($rows()->where('brand', 'Pomar')->pluck('name')->all())->toBe(['Juice'])
+        ->and($rows()->where('name', 'Water')->delete())->toBe(1)
+        ->and(Dish::query()->orderBy('id')->pluck('id')->all())->toBe([1, 2, 3, 4, 5])
+        ->and(TrashableDrink::query()->orderBy('id')->pluck('id')->all())->toBe([5, 9]);
+})->with([
+    'Eloquent' => [fn () => Dish::query()->select('id', 'name')->whereIn('id', [1, 4])->union(TrashableDrink::query()->select('id', 'label'))],
+    'query builder' => [fn () => DB::table('dishes')->select('id', 'name')->whereIn('id', [1, 4])->union(DB::table('drinks')->select('id', 'label')->whereNull('deleted_at'))],
+]);
+
+it('keeps the trash of a part when the first one has none', function () {
+    createDrinks();
+
+    ProcessDataSource::make(turbineContext([], fn () => Dish::query()->select('id', 'name')->union(TrashableDrink::query()->select('id', 'label'))))
+        ->resolveDatasource()->where('id', '>', 4)->delete();
+
+    expect(Dish::query()->count())->toBe(4)
+        ->and(TrashableDrink::onlyTrashed()->orderBy('id')->pluck('id')->all())->toBe([5, 9]);
+});
+
+it('edits the row of the table it came from, and refuses a key two tables share', function () {
+    createDrinks();
+
+    $column = Column::make('Name', 'name', 'label');
+    $column->pluginData['inlineEdit'] = ['editor' => 'text'];
+
+    $edit = fn (int $id) => EditCell::make()->execute(new ArrayGridContext(
+        state: State::fromArray(['tableName' => 'dishes']),
+        datasourceResolver: fn () => Dish::query()->select('id', 'name')->where('id', '<', 5)->union(Drink::query()->select('id', 'label')),
+        fields: (new Fields())->add('id')->add('name'),
+        columns: [$column],
+    ), 'label', $id, 'Changed')->ok;
+
+    expect($edit(4))->toBeFalse()
+        ->and($edit(9))->toBeTrue()
+        ->and(DB::table('drinks')->orderBy('id')->pluck('label')->all())->toBe(['Water', 'Juice', 'Changed'])
+        ->and(Dish::query()->where('name', 'Changed')->exists())->toBeFalse();
+});
+
+it('refuses to change a union whose key is not a column of the table', function () {
+    $part = fn () => DB::table('dishes')->selectRaw('min(id) as id, in_stock')->groupBy('in_stock');
+    $rows = ProcessDataSource::make(turbineContext([], fn () => $part()->union($part())))->resolveDatasource();
+
+    expect(fn () => $rows->delete())->toThrow(LogicException::class)
+        ->and(Dish::query()->count())->toBe(5);
+});
+
+it('stamps updated_at through a union', function () {
+    Schema::table('dishes', fn (Blueprint $table) => $table->timestamps());
+
+    $stamped = new class() extends Dish
+    {
+        public $timestamps = true;
+    };
+
+    ProcessDataSource::make(turbineContext([], fn () => $stamped->newQuery()->where('id', 1)->union($stamped->newQuery()->where('id', 2))))
+        ->resolveDatasource()->update(['name' => 'Changed']);
+
+    expect(Dish::query()->whereNotNull('updated_at')->where('name', 'Changed')->orderBy('id')->pluck('id')->all())->toBe([1, 2]);
 });
