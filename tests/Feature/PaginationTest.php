@@ -2,10 +2,12 @@
 
 namespace PowerComponents\Turbine\Tests\Feature;
 
+use Closure;
 use Illuminate\Pagination\{Cursor, CursorPaginator, Paginator};
 use Illuminate\Support\Facades\DB;
 use PowerComponents\Turbine\DataSource\ProcessDataSource;
 use PowerComponents\Turbine\Response;
+use PowerComponents\Turbine\Tests\Fixtures\Models\Dish;
 
 it('respects perPage headlessly', function () {
     $paginator = ProcessDataSource::make(
@@ -105,3 +107,37 @@ it('keeps the row order of a page reached by a previous cursor', function () {
 
     expect(collect($back->items())->pluck('id')->all())->toBe(collect($first->items())->pluck('id')->all());
 });
+
+it('walks every row once by cursor, whatever the datasource reads from', function (Closure $datasource, string $primaryKey = 'id') {
+    $page = function (?string $cursor) use ($datasource, $primaryKey) {
+        CursorPaginator::currentCursorResolver(fn () => Cursor::fromEncoded($cursor));
+
+        return ProcessDataSource::make(turbineContext([
+            'primaryKey' => $primaryKey,
+            'sortField' => 'in_stock',
+            'sortDirection' => 'desc',
+            'setUp' => ['footer' => ['perPage' => 2, 'pageName' => 'page', 'cursorPagination' => true]],
+        ], $datasource))->get()['results'];
+    };
+
+    $ids = [];
+    $cursor = null;
+
+    do {
+        $results = $page($cursor);
+        $ids = [...$ids, ...$results->getCollection()->pluck('id')->all()];
+        $cursor = $results->nextCursor()?->encode();
+    } while ($cursor !== null && count($ids) < 10);
+
+    expect($ids)->toBe(Dish::query()->orderByDesc('in_stock')->orderByDesc('id')->pluck('id')->all());
+})->with([
+    'a table' => [fn () => DB::table('dishes')],
+    'a table with an alias' => [fn () => DB::table('dishes as d')],
+    'a table with an alias, key qualified' => [fn () => DB::table('dishes as d'), 'd.id'],
+    'a joined table with an alias' => [fn () => DB::table('dishes as d')->joinSub(DB::table('dishes')->select('id'), 'other', 'other.id', '=', 'd.id')->select('d.*')],
+    'a subquery' => [fn () => DB::query()->fromSub(DB::table('dishes'), 'd')],
+    'a model' => [fn () => Dish::query()],
+    'a model, key qualified' => [fn () => Dish::query(), 'dishes.id'],
+    'a model with an alias' => [fn () => Dish::query()->from('dishes as d')],
+    'a model over a subquery named as its table' => [fn () => Dish::query()->fromSub(DB::table('dishes'), 'dishes')],
+]);
