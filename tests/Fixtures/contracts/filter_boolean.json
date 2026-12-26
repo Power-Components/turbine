@@ -58,7 +58,9 @@
             "sortable": true,
             "searchable": false,
             "hidden": false,
-            "sticky": null
+            "sticky": null,
+            "align": "left",
+            "type": null
         },
         {
             "field": "name",
@@ -66,7 +68,9 @@
             "sortable": true,
             "searchable": true,
             "hidden": false,
-            "sticky": null
+            "sticky": null,
+            "align": "left",
+            "type": null
         },
         {
             "field": "price",
@@ -74,7 +78,9 @@
             "sortable": true,
             "searchable": false,
             "hidden": false,
-            "sticky": null
+            "sticky": null,
+            "align": "left",
+            "type": null
         },
         {
             "field": "in_stock",
@@ -82,7 +88,9 @@
             "sortable": false,
             "searchable": false,
             "hidden": false,
-            "sticky": null
+            "sticky": null,
+            "align": "left",
+            "type": null
         }
     ],
     "filters": [
@@ -90,10 +98,21 @@
             "key": "boolean",
             "field": "in_stock",
             "column": "in_stock",
-            "title": "",
+            "title": "In stock",
             "searchKey": null,
             "searchExamples": [],
-            "options": null
+            "options": [
+                {
+                    "value": "true",
+                    "label": "Yes"
+                },
+                {
+                    "value": "false",
+                    "label": "No"
+                }
+            ],
+            "operators": null,
+            "placeholder": null
         }
     ]
 }

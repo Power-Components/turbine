@@ -83,6 +83,8 @@ class Column implements Definition
 
     public ?string $align = 'left';
 
+    public ?string $type = null;
+
     /** @var array<string, mixed> */
     public array $customContent = [];
 
@@ -123,6 +125,17 @@ class Column implements Definition
     public function align(string $align): static
     {
         $this->align = $align;
+
+        return $this;
+    }
+
+    /**
+     * Tells a client how to draw the cell: 'number', 'date', 'badge' or any name it knows.
+     * Turbine only passes it on.
+     */
+    public function type(string $type): static
+    {
+        $this->type = $type;
 
         return $this;
     }

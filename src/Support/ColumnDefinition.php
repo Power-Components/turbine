@@ -32,6 +32,9 @@ final readonly class ColumnDefinition
         public array $pluginData = [],
         public array $summaryCallbacks = [],
         public ?Closure $sortCallback = null,
+        public string $placeholder = '',
+        public ?string $align = null,
+        public ?string $type = null,
     ) {}
 
     /**
@@ -44,6 +47,8 @@ final readonly class ColumnDefinition
         $visibleInExport = $data['visibleInExport'] ?? null;
         $sticky = $data['sticky'] ?? null;
         $sortCallback = $data['sortCallback'] ?? null;
+        $align = $data['align'] ?? null;
+        $type = $data['type'] ?? null;
 
         return new self(
             field: self::asString($data['field'] ?? null),
@@ -63,6 +68,9 @@ final readonly class ColumnDefinition
             pluginData: self::asStringKeyedArray($data['pluginData'] ?? null),
             summaryCallbacks: self::asSummaryCallbacks($data['summaryCallbacks'] ?? null),
             sortCallback: $sortCallback instanceof Closure ? $sortCallback : null,
+            placeholder: self::asString($data['placeholder'] ?? null),
+            align: is_string($align) ? $align : null,
+            type: is_string($type) ? $type : null,
         );
     }
 

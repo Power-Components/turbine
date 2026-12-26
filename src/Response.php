@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Pagination\{AbstractCursorPaginator, AbstractPaginator, LengthAwarePaginator};
 use Illuminate\Support\{Arr, Collection};
-use PowerComponents\Turbine\Components\Filters\{FilterBase, FilterEnumSelect};
+use PowerComponents\Turbine\Components\Filters\{FilterBase, FilterBoolean, FilterEnumSelect, FilterInputText, FilterNumber};
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\ProcessDataSource;
 use PowerComponents\Turbine\Response\{ColumnSchema, FilterSchema, GridResponse, MetaResponse, PaginationResponse, SortResponse};
@@ -294,6 +294,8 @@ final readonly class Response
                 searchable: $column->searchable,
                 hidden: $column->hidden,
                 sticky: in_array($column->sticky, ['left', 'right'], true) ? $column->sticky : null,
+                align: $column->align,
+                type: $column->type,
             );
         }
 
@@ -314,18 +316,58 @@ final readonly class Response
                 continue;
             }
 
+            $column = $this->filterColumn($filter);
+
             $schema[] = new FilterSchema(
                 key: $this->asString(data_get($filter, 'key')),
                 field: $field,
                 column: $this->asString(data_get($filter, 'column')),
-                title: $this->asString(data_get($filter, 'title')),
+                title: $column->title ?? '',
                 searchKey: is_string($filter->searchKey) ? $filter->searchKey : null,
                 searchExamples: is_string($filter->searchKey) ? PowerSearch::examples($filter) : [],
                 options: $this->filterOptions($filter),
+                operators: $filter instanceof FilterInputText ? $this->filterOperators($filter) : null,
+                placeholder: match (true) {
+                    $filter instanceof FilterInputText => $filter->placeholder ?: $column?->placeholder ?: null,
+                    $filter instanceof FilterNumber => $filter->placeholder ?: null,
+                    default => null,
+                },
             );
         }
 
         return $schema;
+    }
+
+    private function filterColumn(FilterBase $filter): ?ColumnDefinition
+    {
+        if (! $this->context->hasResolvedColumns()) {
+            return null;
+        }
+
+        $columns = ColumnDefinition::fromList($this->context->declaredColumns());
+
+        // A filter is declared for a column first; its own field is the SQL name, often another column's.
+        foreach (array_filter([$filter->column, $filter->field]) as $name) {
+            foreach ($columns as $column) {
+                if (in_array($name, [$column->field, $column->dataField], true)) {
+                    return $column;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Only what the server applies: anything else in the request falls back to `contains`.
+     *
+     * @return list<string>
+     */
+    private function filterOperators(FilterInputText $filter): array
+    {
+        $known = FilterInputText::getInputTextOperators();
+
+        return array_values($filter->operators === [] ? $known : array_intersect($filter->operators, $known));
     }
 
     /**
@@ -336,6 +378,13 @@ final readonly class Response
      */
     private function filterOptions(FilterBase $filter): ?array
     {
+        if ($filter instanceof FilterBoolean) {
+            return [
+                ['value' => 'true', 'label' => $filter->trueLabel],
+                ['value' => 'false', 'label' => $filter->falseLabel],
+            ];
+        }
+
         if (data_get($filter, 'dataSource') === null) {
             return null;
         }
