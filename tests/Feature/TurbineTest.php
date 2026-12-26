@@ -150,6 +150,18 @@ describe('Turbine builder', function () {
             ->toMatchArray(['perPage' => 5, 'pageName' => 'page']);
     });
 
+    it('keeps its page name when a footer is declared', function (Footer $footer, string $pageName) {
+        request()->merge([$pageName => 2]);
+
+        $meta = turbineGrid()->perPage(2)->pageName('dishesPage')->setUp([$footer])->envelope()->meta;
+
+        expect($meta->setup['footer']['pageName'])->toBe($pageName)
+            ->and($meta->pagination->currentPage)->toBe(2);
+    })->with([
+        'without a name of its own' => [fn () => Turbine::footer()->showPerPage(2, [2]), 'dishesPage'],
+        'with a name of its own' => [fn () => Turbine::footer()->showPerPage(2, [2])->pageName('footerPage'), 'footerPage'],
+    ]);
+
     it('builds SetUp components and fields through static factories', function () {
         expect(Turbine::header())->toBeInstanceOf(Header::class)
             ->and(Turbine::footer())->toBeInstanceOf(Footer::class)
