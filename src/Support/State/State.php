@@ -13,7 +13,7 @@ final readonly class State
      *
      * @var list<string>
      */
-    public const array CLIENT_KEYS = ['search', 'sortField', 'sortDirection', 'multiSort', 'sortArray', 'filters', 'filterBuilder', 'perPage'];
+    public const array CLIENT_KEYS = ['search', 'sortField', 'sortDirection', 'multiSort', 'sortArray', 'filters', 'filterBuilder', 'perPage', 'selected'];
 
     /**
      * @param  array<string, string>  $sortArray

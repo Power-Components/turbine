@@ -3,6 +3,8 @@
 namespace PowerComponents\Turbine;
 
 use Closure;
+use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model};
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\{JsonResponse, Request};
 use Illuminate\Pagination\{AbstractCursorPaginator, AbstractPaginator};
 use Illuminate\Pipeline\Pipeline;
@@ -11,7 +13,7 @@ use PowerComponents\Turbine\Components\SetUp\{Cache, Detail, Exportable, FilterB
 use PowerComponents\Turbine\Contracts\{Context, DataSourceProcessor};
 use PowerComponents\Turbine\DataSource\DataSourceManager;
 use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines\{ColumnRawQueries, Filters, SoftDeletes, TransformQuery};
-use PowerComponents\Turbine\DataSource\Support\Sql;
+use PowerComponents\Turbine\DataSource\Support\{Selection, Sql};
 use PowerComponents\Turbine\Response\GridResponse;
 use PowerComponents\Turbine\Support\FilterBag;
 use PowerComponents\Turbine\Support\State\{ArrayGridContext, State};
@@ -53,6 +55,9 @@ final class Turbine
     private ?Closure $actionsResolver = null;
 
     private ?Closure $actionRulesResolver = null;
+
+    /** @var array<int, mixed> */
+    private array $bulkActions = [];
 
     private ?Closure $transformQueryResolver = null;
 
@@ -234,6 +239,18 @@ final class Turbine
         return $this;
     }
 
+    /**
+     * Buttons for the rows the user selects. They belong to no row, so a `can()` closure gets no argument.
+     *
+     * @param  array<int, mixed>  $bulkActions
+     */
+    public function bulkActions(array $bulkActions): self
+    {
+        $this->bulkActions = $bulkActions;
+
+        return $this;
+    }
+
     /** @param  Closure(mixed): mixed  $resolver */
     public function transformQuery(Closure $resolver): self
     {
@@ -332,6 +349,7 @@ final class Turbine
             searchMorphs: $this->searchMorphs,
             actionsResolver: $this->actionsResolver,
             actionRulesResolver: $this->actionRulesResolver,
+            bulkActions: $this->bulkActions,
         );
     }
 
@@ -359,6 +377,27 @@ final class Turbine
     public function toPaginator(): AbstractPaginator|AbstractCursorPaginator
     {
         return Response::make($this->context())->toPaginator();
+    }
+
+    /**
+     * The rows the user selected, for a bulk action: `->fromRequest($request)->selectedQuery()->delete()`.
+     *
+     * The request sends their keys in `selected`. `['*']` is every row the search and the filters match, and
+     * `['*', 3]` the same without row 3. Rows outside the datasource, or whose checkbox a rule hides or
+     * disables, are left out. Whether the user may run the action is still yours to check.
+     *
+     * @return EloquentBuilder<Model>|QueryBuilder
+     */
+    public function selectedQuery(): EloquentBuilder|QueryBuilder
+    {
+        $keys = array_values((array) ($this->requestState['selected'] ?? []));
+
+        if (($keys[0] ?? null) === '*') {
+            return Selection::query($this->context(), array_slice($keys, 1), except: true);
+        }
+
+        // Rows picked one by one stay selected while the user searches for others.
+        return Selection::query((clone $this)->state([])->context(), $keys, except: false);
     }
 
     private function buildState(): State

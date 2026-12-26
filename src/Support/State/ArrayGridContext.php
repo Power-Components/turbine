@@ -32,6 +32,7 @@ final class ArrayGridContext implements Context
      * @param  array<int, FilterBase>  $filters
      * @param  array<string, list<string>|string>  $relationSearch
      * @param  array<string, string>  $searchMorphs
+     * @param  array<int, mixed>  $bulkActions
      */
     public function __construct(
         private readonly State $state,
@@ -44,6 +45,7 @@ final class ArrayGridContext implements Context
         private readonly array $searchMorphs = [],
         private readonly ?Closure $actionsResolver = null,
         private readonly ?Closure $actionRulesResolver = null,
+        private readonly array $bulkActions = [],
     ) {
         $this->columns = $columns;
     }
@@ -58,6 +60,17 @@ final class ArrayGridContext implements Context
     public function actionRules(object $row): array
     {
         return $this->actionRulesResolver !== null ? (array) ($this->actionRulesResolver)($row) : [];
+    }
+
+    public function hasActionRules(): bool
+    {
+        return $this->actionRulesResolver !== null;
+    }
+
+    /** @return array<int, mixed> */
+    public function bulkActions(): array
+    {
+        return $this->bulkActions;
     }
 
     public function state(): State

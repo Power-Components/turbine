@@ -4,7 +4,7 @@ namespace PowerComponents\Turbine\Support\Actions;
 
 use Closure;
 use PowerComponents\Turbine\Button;
-use PowerComponents\Turbine\Components\Rules\BaseRule;
+use PowerComponents\Turbine\Components\Rules\{BaseRule, RuleManager};
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\Response\ActionDescriptor;
 
@@ -22,11 +22,7 @@ class ActionsResolver
         /** @var list<Button> $buttons */
         $buttons = (array) $this->context->actions($row);
 
-        /** @var list<BaseRule> $rules */
-        $rules = method_exists($this->context, 'actionRules')
-            ? array_filter((array) $this->context->actionRules($row), fn ($rule) => $rule instanceof BaseRule)
-            : [];
-
+        $rules = $this->rules($row);
         $descriptors = [];
 
         foreach ($buttons as $button) {
@@ -48,6 +44,44 @@ class ActionsResolver
         }
 
         return $descriptors;
+    }
+
+    /** @return list<ActionDescriptor> */
+    public function forSelection(): array
+    {
+        if (! method_exists($this->context, 'bulkActions')) {
+            return [];
+        }
+
+        $descriptors = [];
+
+        foreach ((array) $this->context->bulkActions() as $button) {
+            if ($button instanceof Button && ($button->can instanceof Closure ? ($button->can)() : $button->can)) {
+                $descriptors[] = $this->createDescriptor($this->describe($button, new \stdClass(), []));
+            }
+        }
+
+        return $descriptors;
+    }
+
+    /** Whether the checkbox rules let the user select the row. Null when there is no such rule. */
+    public function canSelect(object $row): ?bool
+    {
+        $selectable = null;
+
+        foreach ($this->rules($row) as $rule) {
+            if ($rule->forAction !== RuleManager::TYPE_CHECKBOX) {
+                continue;
+            }
+
+            $selectable ??= true;
+
+            if ($this->conditionPasses($rule, $row)) {
+                $selectable = ! (data_get($rule->rule, 'hide') || data_get($rule->rule, 'disable'));
+            }
+        }
+
+        return $selectable;
     }
 
     public function isRowSelectable(mixed $row, string $forAction = 'checkbox'): bool
@@ -135,6 +169,14 @@ class ActionsResolver
                 ? ['message' => $button->confirm, 'prompt' => $button->confirmValue]
                 : null,
         );
+    }
+
+    /** @return list<BaseRule> */
+    private function rules(object $row): array
+    {
+        return method_exists($this->context, 'actionRules')
+            ? array_values(array_filter((array) $this->context->actionRules($row), fn ($rule) => $rule instanceof BaseRule))
+            : [];
     }
 
     private function conditionPasses(BaseRule $rule, object $row): bool

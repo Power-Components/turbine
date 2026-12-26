@@ -307,6 +307,25 @@ function contractScenarios(): array
                 (new RuleCheckbox())->when(fn ($r) => (int) $r->id === 1)->disable(),
             ],
         ),
+        'bulk_actions' => fn (): ArrayGridContext => new ArrayGridContext(
+            state: State::fromArray([
+                'primaryKey' => 'id',
+                'tableName' => 'dishes',
+                'sortField' => 'id',
+                'sortDirection' => 'asc',
+                'setUp' => ['footer' => ['perPage' => 2, 'pageName' => 'page']],
+            ]),
+            datasourceResolver: fn () => Dish::query(),
+            fields: $baseFields(),
+            columns: $baseColumns(),
+            actionRulesResolver: fn ($row) => [
+                (new RuleCheckbox())->when(fn ($r) => (int) $r->id === 1)->disable(),
+            ],
+            bulkActions: [
+                Button::add('restock')->slot('Restock'),
+                Button::add('delete')->slot('Delete')->confirm('Delete the selected dishes?'),
+            ],
+        ),
     ];
 }
 
@@ -346,6 +365,7 @@ it('matches the locked JSON response contract for scenario', function (string $s
     'filter_input_text' => ['filter_input_text'],
     'actions_confirm' => ['actions_confirm'],
     'selection' => ['selection'],
+    'bulk_actions' => ['bulk_actions'],
 ]);
 
 it('sends no confirmation for a button without one, nor for an action hidden by a rule', function () {
