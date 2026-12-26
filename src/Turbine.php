@@ -267,6 +267,10 @@ final class Turbine
         return $this;
     }
 
+    /**
+     * Rows per page. The client may ask for another size (`perPage` in the
+     * request) only among the values declared in Footer::showPerPage().
+     */
     public function perPage(int $perPage): self
     {
         $this->perPage = $perPage;
@@ -380,6 +384,12 @@ final class Turbine
             ['perPage' => $this->perPage, 'pageName' => $this->pageName],
             (array) ($setUp['footer'] ?? [])
         );
+
+        $requested = filter_var($this->requestState['perPage'] ?? null, FILTER_VALIDATE_INT);
+
+        if ($requested !== false && in_array($requested, (array) ($setUp['footer']['perPageValues'] ?? []), true)) {
+            $setUp['footer']['perPage'] = $requested;
+        }
 
         return $setUp;
     }

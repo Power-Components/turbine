@@ -7,7 +7,7 @@ use Illuminate\Pagination\{CursorPaginator, Paginator};
 use Illuminate\Support\Facades\{DB, Schema};
 use PowerComponents\Turbine\{Button, Column, Fields, Response};
 use PowerComponents\Turbine\Components\Filters\{FilterBoolean, FilterDatePicker, FilterDateTimePicker, FilterInputText, FilterMultiSelect, FilterNumber, FilterSelect};
-use PowerComponents\Turbine\Components\Rules\RuleCheckbox;
+use PowerComponents\Turbine\Components\Rules\{RuleActions, RuleCheckbox};
 use PowerComponents\Turbine\Support\State\{ArrayGridContext, State};
 use PowerComponents\Turbine\Tests\Fixtures\Models\Dish;
 
@@ -144,7 +144,15 @@ function contractScenarios(): array
             datasourceResolver: fn () => Dish::query(),
             fields: $baseFields(),
             columns: $baseColumns(),
-            filters: [new FilterSelect('name')],
+            filters: [
+                (new FilterSelect('name'))
+                    ->dataSource([
+                        ['id' => 'Sushi', 'label' => 'Sushi (raw)', 'supplier_cost' => 12],
+                        ['id' => 'Pizza', 'label' => 'Pizza (baked)', 'supplier_cost' => 9],
+                    ])
+                    ->optionValue('id')
+                    ->optionLabel('label'),
+            ],
         ),
         'filter_multi_select' => fn (): ArrayGridContext => new ArrayGridContext(
             state: State::fromArray([
@@ -340,5 +348,22 @@ it('matches the locked JSON response contract for scenario', function (string $s
     'selection' => ['selection'],
 ]);
 
-it('includes confirm and confirmPrompt metadata in ActionDescriptor JSON contract')
-    ->todo('ActionsResolver::describe() does not serialize Button::$confirm or Button::$confirmIsPrompt into ActionDescriptor');
+it('sends no confirmation for a button without one, nor for an action hidden by a rule', function () {
+    $context = new ArrayGridContext(
+        state: State::fromArray(['tableName' => 'dishes', 'setUp' => ['footer' => ['perPage' => 1]]]),
+        datasourceResolver: fn () => Dish::query(),
+        fields: (new Fields())->add('id'),
+        columns: [Column::make('Id', 'id')],
+        actionsResolver: fn ($row) => [
+            Button::add('edit')->slot('Edit'),
+            Button::add('delete')->slot('Delete')->confirm("Delete {$row->name}?"),
+        ],
+        actionRulesResolver: fn ($row) => [(new RuleActions('delete'))->when(fn () => true)->hide()],
+    );
+
+    [$edit, $delete] = Response::make($context)->envelope()->actions['1'];
+
+    expect($edit->confirm)->toBeNull()
+        ->and($delete->visible)->toBeFalse()
+        ->and($delete->confirm)->toBeNull();
+});

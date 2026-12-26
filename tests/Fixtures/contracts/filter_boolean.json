@@ -92,7 +92,8 @@
             "column": "in_stock",
             "title": "",
             "searchKey": null,
-            "searchExamples": []
+            "searchExamples": [],
+            "options": null
         }
     ]
 }

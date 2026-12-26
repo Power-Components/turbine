@@ -59,6 +59,9 @@ class Button implements Definition
 
     public bool $confirmIsPrompt = false;
 
+    /** Text the user must type to go ahead; set by confirmPrompt(). */
+    public ?string $confirmValue = null;
+
     /** Display order among header buttons (lower renders first; null keeps declaration order). */
     public ?int $order = null;
 
