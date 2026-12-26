@@ -280,7 +280,8 @@ final readonly class Response
                 continue;
             }
 
-            $field = $column->dataFieldOrField();
+            // `field` is the key of the cell in each row; `dataField` is the SQL name behind it.
+            $field = $column->field ?: $column->dataField;
 
             if ($field === '') {
                 continue;

@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use PowerComponents\Turbine\{Button, Column, Fields, Response};
 use PowerComponents\Turbine\Components\Filters\FilterInputText;
 use PowerComponents\Turbine\Components\Rules\RuleActions;
+use PowerComponents\Turbine\Response\GridResponse;
 use PowerComponents\Turbine\Support\State\{ArrayGridContext, State};
 use PowerComponents\Turbine\Tests\Fixtures\Models\Dish;
 
@@ -180,4 +181,25 @@ it('exposes sticky columns in the column schema', function () {
 
     expect(Response::make($context)->envelope()->columns[0]->all())->toMatchArray(['field' => 'id', 'sticky' => 'left'])
         ->and(Response::make($context)->envelope()->columns[1]->all())->toMatchArray(['field' => 'name', 'sticky' => 'right']);
+});
+
+it('names each column after the key of its cell when the SQL name differs', function () {
+    $grid = fn (string $sortField): GridResponse => Response::make(new ArrayGridContext(
+        state: State::fromArray([
+            'primaryKey' => 'id',
+            'tableName' => 'dishes',
+            'sortField' => $sortField,
+            'sortDirection' => 'desc',
+            'setUp' => ['footer' => ['perPage' => 5, 'pageName' => 'page']],
+        ]),
+        datasourceResolver: fn () => Dish::query()->select('dishes.id', 'dishes.name as dish_name'),
+        fields: (new Fields())->add('id')->add('dish_name'),
+        columns: [Column::make('Dish', 'dish_name', 'dishes.name')->sortable()],
+    ))->envelope();
+
+    $field = $grid('id')->columns[0]->field;
+
+    expect($grid('id')->data[0])->toHaveKey($field)
+        ->and($grid($field)->data[0])->toMatchArray(['dish_name' => 'Sushi'])
+        ->and($grid($field)->data)->toBe($grid('dishes.name')->data);
 });
