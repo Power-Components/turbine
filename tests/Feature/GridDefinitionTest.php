@@ -149,4 +149,42 @@ describe('GridDefinition', function () {
         expect($response->meta->setup['footer'])
             ->toMatchArray(['perPage' => 50, 'perPageValues' => [50, 100]]);
     });
+
+    it('starts in the order the definition says, until the request names another field', function (array $query, string $field, string $direction, array $ids) {
+        $grid = new class() extends DishGrid
+        {
+            public string $sortField = 'price';
+
+            public string $sortDirection = 'DESC';
+
+            public function columns(): array
+            {
+                return [...parent::columns(), Column::make('Price', 'price')->hidden()];
+            }
+        };
+
+        $envelope = $grid->envelope(Request::create('/grid', 'GET', $query));
+
+        expect([$envelope->meta->sort->field, $envelope->meta->sort->direction])->toBe([$field, $direction])
+            ->and(array_column($envelope->data, 'id'))->toBe($ids);
+    })->with([
+        'no sort' => [[], 'price', 'desc', [4, 1, 3, 2, 5]],
+        'another search' => [['turbine' => ['search' => 'Pastel']], 'price', 'desc', [3, 2]],
+        'another field, with no direction' => [['turbine' => ['sortField' => 'id']], 'id', 'asc', [1, 2, 3, 4, 5]],
+        'another field, short form' => [['sortField' => 'id', 'sortDirection' => 'desc'], 'id', 'desc', [5, 4, 3, 2, 1]],
+        'another direction' => [['turbine' => ['sortDirection' => 'asc']], 'price', 'asc', [5, 2, 3, 1, 4]],
+    ]);
+
+    it('sends the address of the rows that have one', function () {
+        $grid = new class() extends DishGrid
+        {
+            public function rowUrl(object $row): ?string
+            {
+                return $row->in_stock ? "/dishes/{$row->id}" : null;
+            }
+        };
+
+        expect($grid->envelope(Request::create('/grid', 'GET'))->rowUrls)->toBe([1 => '/dishes/1', 2 => '/dishes/2', 4 => '/dishes/4'])
+            ->and((new DishGrid())->envelope(Request::create('/grid', 'GET'))->all())->not->toHaveKey('rowUrls');
+    });
 });

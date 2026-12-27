@@ -289,6 +289,19 @@ function contractScenarios(): array
                     ->confirmPrompt('Type DELETE', 'DELETE'),
             ],
         ),
+        'row_url' => fn (): ArrayGridContext => new ArrayGridContext(
+            state: State::fromArray([
+                'primaryKey' => 'id',
+                'tableName' => 'dishes',
+                'sortField' => 'id',
+                'sortDirection' => 'asc',
+                'setUp' => ['footer' => ['perPage' => 3, 'pageName' => 'page']],
+            ]),
+            datasourceResolver: fn () => Dish::query(),
+            fields: $baseFields(),
+            columns: $baseColumns(),
+            rowUrlResolver: fn ($row) => $row->in_stock ? "/dishes/{$row->id}" : null,
+        ),
         'selection' => fn (): ArrayGridContext => new ArrayGridContext(
             state: State::fromArray([
                 'primaryKey' => 'id',
@@ -364,6 +377,7 @@ it('matches the locked JSON response contract for scenario', function (string $s
     'filter_datetime' => ['filter_datetime'],
     'filter_input_text' => ['filter_input_text'],
     'actions_confirm' => ['actions_confirm'],
+    'row_url' => ['row_url'],
     'selection' => ['selection'],
     'bulk_actions' => ['bulk_actions'],
 ]);

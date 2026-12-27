@@ -145,6 +145,8 @@ class ActionsResolver
             }
         }
 
+        // Read before publicAttributes() takes it out: the client gets it as `disabled`, not as an attribute.
+        $disabled = ($attributes['disabled'] ?? false) !== false;
         $attributes = $this->publicAttributes($attributes);
 
         if ($button->eventMeta !== []) {
@@ -163,7 +165,7 @@ class ActionsResolver
             icon: $button->icon ?: null,
             tag: $button->tag,
             visible: $visible,
-            disabled: isset($attributes['disabled']),
+            disabled: $disabled,
             attributes: $attributes,
             confirm: $visible && $button->confirm !== null
                 ? ['message' => $button->confirm, 'prompt' => $button->confirmValue]
