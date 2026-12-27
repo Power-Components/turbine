@@ -12,6 +12,7 @@ use PowerComponents\Turbine\Support\State\State;
  * @method list<\PowerComponents\Turbine\Button> actions(object $row)
  * @method array<int, mixed> actionRules(object $row)
  * @method array<int, mixed> bulkActions()
+ * @method ?string rowUrl(object $row)
  */
 interface Context
 {

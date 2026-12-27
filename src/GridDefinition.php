@@ -16,6 +16,10 @@ abstract class GridDefinition implements GridSchema
 
     public string $primaryKey = 'id';
 
+    public string $sortField = 'id';
+
+    public string $sortDirection = 'asc';
+
     public int $perPage = 15;
 
     public string $pageName = 'page';
@@ -49,6 +53,12 @@ abstract class GridDefinition implements GridSchema
     public function actionRules(object $row): array
     {
         return [];
+    }
+
+    /** @see Turbine::rowUrl() */
+    public function rowUrl(object $row): ?string
+    {
+        return null;
     }
 
     /** @return array<int, mixed> */
@@ -88,6 +98,7 @@ abstract class GridDefinition implements GridSchema
             ->columns(fn () => $this->columns())
             ->filters($this->filters())
             ->actions(fn (object $row) => $this->actions($row))
+            ->rowUrl(fn (object $row) => $this->rowUrl($row))
             ->bulkActions($this->bulkActions())
             ->relationSearch($this->relationSearch())
             ->searchMorphs($this->searchMorphs())
@@ -95,6 +106,7 @@ abstract class GridDefinition implements GridSchema
             ->setUp($this->setUp())
             ->tableName($this->tableName)
             ->primaryKey($this->primaryKey)
+            ->defaultSort($this->sortField, $this->sortDirection)
             ->perPage($this->perPage)
             ->pageName($this->pageName);
 

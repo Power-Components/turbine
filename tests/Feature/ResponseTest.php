@@ -105,6 +105,33 @@ it('omits filters and actions keys when they are empty', function () {
         ->and($envelope->columns)->toBeArray();
 });
 
+it('never sends a row address that would run code', function (string $url, bool $sent) {
+    $context = new ArrayGridContext(
+        state: State::fromArray(['primaryKey' => 'id', 'tableName' => 'dishes']),
+        datasourceResolver: fn () => collect([['id' => 1]]),
+        fields: (new Fields())->add('id'),
+        columns: [Column::make('Id', 'id')],
+        rowUrlResolver: fn () => $url,
+    );
+
+    expect(Response::make($context)->envelope()->rowUrls)->toBe($sent ? [1 => $url] : null);
+})->with([
+    ['/dishes/1?at=10:30', true],
+    ['dishes/1', true],
+    ['?dish=1', true],
+    ['//example.com/1', true],
+    ['HTTPS://example.com/1', true],
+    ['http://localhost:8000/dishes/1', true],
+    ['', false],
+    ['JavaScript:alert(1)', false],
+    [" \u{1}javascript:alert(1)", false],
+    ["java\n\tscript:alert(1)", false],
+    ['javascript:///%0aalert(1)', false],
+    ['data:text/html,<script>alert(1)</script>', false],
+    ['vbscript:x', false],
+    ['mailto:a@example.com', false],
+]);
+
 it('exposes only the declared path of a dotted relation column', function () {
     $dish = (new Dish(['id' => 1, 'name' => 'Pastel']))
         ->setRelation('chef', new Dish(['name' => 'Ana', 'price' => 99.0, 'in_stock' => false]));

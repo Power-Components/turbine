@@ -46,6 +46,7 @@ final class ArrayGridContext implements Context
         private readonly ?Closure $actionsResolver = null,
         private readonly ?Closure $actionRulesResolver = null,
         private readonly array $bulkActions = [],
+        private readonly ?Closure $rowUrlResolver = null,
     ) {
         $this->columns = $columns;
     }
@@ -65,6 +66,11 @@ final class ArrayGridContext implements Context
     public function hasActionRules(): bool
     {
         return $this->actionRulesResolver !== null;
+    }
+
+    public function rowUrl(object $row): ?string
+    {
+        return $this->rowUrlResolver !== null ? ($this->rowUrlResolver)($row) : null;
     }
 
     /** @return array<int, mixed> */

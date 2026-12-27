@@ -38,6 +38,7 @@ final readonly class Response
 
         $data = [];
         $actions = [];
+        $rowUrls = [];
         $bulkActions = $actionsResolver->forSelection();
         $unselectable = null;
 
@@ -50,6 +51,12 @@ final readonly class Response
 
             if ($resolved !== [] && is_scalar($key)) {
                 $actions[(string) $key] = $resolved;
+            }
+
+            $rowUrl = $this->rowUrl($row);
+
+            if ($rowUrl !== null && is_scalar($key)) {
+                $rowUrls[(string) $key] = $rowUrl;
             }
 
             $selectable = $bulkActions !== [] ? $actionsResolver->canSelect($row) : null;
@@ -73,6 +80,7 @@ final readonly class Response
             actions: $actions !== [] ? $actions : null,
             bulkActions: $bulkActions !== [] ? $bulkActions : null,
             unselectable: $unselectable,
+            rowUrls: $rowUrls !== [] ? $rowUrls : null,
         );
     }
 
@@ -138,6 +146,23 @@ final readonly class Response
     private function asString(mixed $value): string
     {
         return is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
+     * Clients navigate to it, and the address may hold what a user typed: `javascript:` would run it. Browsers
+     * ignore spaces and control characters in the scheme, and parse_url() fails on `javascript:///`.
+     */
+    private function rowUrl(object $row): ?string
+    {
+        $url = method_exists($this->context, 'rowUrl') ? $this->context->rowUrl($row) : null;
+
+        if (! is_string($url) || $url === '') {
+            return null;
+        }
+
+        $hasScheme = preg_match('/^([a-z][a-z0-9+.-]*):/i', (string) preg_replace('/[\x00-\x20]+/', '', $url), $scheme);
+
+        return ! $hasScheme || in_array(strtolower($scheme[1]), ['http', 'https'], true) ? $url : null;
     }
 
     /**

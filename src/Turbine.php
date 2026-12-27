@@ -56,6 +56,8 @@ final class Turbine
 
     private ?Closure $actionRulesResolver = null;
 
+    private ?Closure $rowUrlResolver = null;
+
     /** @var array<int, mixed> */
     private array $bulkActions = [];
 
@@ -70,6 +72,10 @@ final class Turbine
     private string $primaryKey = 'id';
 
     private string $tableName = '';
+
+    private string $sortField = 'id';
+
+    private string $sortDirection = 'asc';
 
     private int $perPage = 15;
 
@@ -240,6 +246,18 @@ final class Turbine
     }
 
     /**
+     * The address each row opens, or null for a row without one. Only `http`, `https` and relative addresses are sent.
+     *
+     * @param  Closure(object): ?string  $resolver
+     */
+    public function rowUrl(Closure $resolver): self
+    {
+        $this->rowUrlResolver = $resolver;
+
+        return $this;
+    }
+
+    /**
      * Buttons for the rows the user selects. They belong to no row, so a `can()` closure gets no argument.
      *
      * @param  array<int, mixed>  $bulkActions
@@ -285,6 +303,15 @@ final class Turbine
     public function tableName(string $tableName): self
     {
         $this->tableName = $tableName;
+
+        return $this;
+    }
+
+    /** The order until the user picks another. As with any sort, a column has to be declared for the field; it may be hidden. */
+    public function defaultSort(string $field, string $direction = 'asc'): self
+    {
+        $this->sortField = $field;
+        $this->sortDirection = Sql::sanitizeSortDirection($direction);
 
         return $this;
     }
@@ -350,6 +377,7 @@ final class Turbine
             actionsResolver: $this->actionsResolver,
             actionRulesResolver: $this->actionRulesResolver,
             bulkActions: $this->bulkActions,
+            rowUrlResolver: $this->rowUrlResolver,
         );
     }
 
@@ -402,7 +430,12 @@ final class Turbine
 
     private function buildState(): State
     {
-        return State::fromArray(array_merge($this->requestState, [
+        // The default direction belongs to the default field: a request that names another field does not get it.
+        $defaultSort = isset($this->requestState['sortField'])
+            ? []
+            : ['sortField' => $this->sortField, 'sortDirection' => $this->sortDirection];
+
+        return State::fromArray(array_merge($defaultSort, $this->requestState, [
            'primaryKey' => $this->primaryKey,
            'primaryKeyAlias' => null,
            'columns' => [],
