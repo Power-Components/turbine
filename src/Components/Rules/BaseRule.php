@@ -20,7 +20,7 @@ class BaseRule implements Definition
 
     private bool $hasCondition = false;
 
-    public function setCondition(string $condition, Closure $closure): self
+    public function setCondition(string $condition, Closure $closure): static
     {
         if ($this->hasCondition === true) {
             throw new InvalidArgumentException('A rule must have only one condition.');
@@ -50,14 +50,14 @@ class BaseRule implements Definition
         $this->setModifier($modifier, [$argument]);
     }
 
-    public function when(Closure $closure): self
+    public function when(Closure $closure): static
     {
         $this->setCondition('when', $closure);
 
         return $this;
     }
 
-    public function unless(Closure $closure): self
+    public function unless(Closure $closure): static
     {
         $this->setCondition('unless', $closure);
 
