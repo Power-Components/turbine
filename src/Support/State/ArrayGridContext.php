@@ -3,13 +3,15 @@
 namespace PowerComponents\Turbine\Support\State;
 
 use Closure;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\{Builder, Model};
 use Illuminate\Support\Collection;
 use PowerComponents\Turbine\{Button, Fields};
 use PowerComponents\Turbine\Components\Filters\FilterBase;
 use PowerComponents\Turbine\Components\Rules\BaseRule;
 use PowerComponents\Turbine\Concerns\State\{ResolvesGridSorting, ResolvesSummaries};
 use PowerComponents\Turbine\Contracts\Context;
+use PowerComponents\Turbine\DataSource\RowTransformer;
+use PowerComponents\Turbine\Support\Actions\ActionsResolver;
 
 final class ArrayGridContext implements Context
 {
@@ -208,7 +210,30 @@ final class ArrayGridContext implements Context
     /** @return array<mixed> */
     public function prepareActionRulesForRows(mixed $row, ?object $loop = null): array
     {
-        return [];
+        return $this->actionRulesResolver !== null
+            ? (new ActionsResolver($this))->evaluateRules($this->recordForRules((object) $row))
+            : [];
+    }
+
+    /**
+     * The record with its own values, as in a Livewire table, plus what fields() adds under other names.
+     * With the value fields() shows, a rule about `status === 'locked'` would let through a row that reads "LOCKED".
+     */
+    private function recordForRules(object $record): object
+    {
+        $shown = (array) (new RowTransformer($this->fields))->transform($record);
+
+        if (! $record instanceof Model) {
+            return (object) ((array) $record + $shown);
+        }
+
+        $added = array_filter(
+            $shown,
+            fn (int|string $name): bool => ! $record->hasAttribute((string) $name) && ! $record->isRelation((string) $name),
+            ARRAY_FILTER_USE_KEY,
+        );
+
+        return (clone $record)->forceFill($added);
     }
 
     /** @return list<array<string, mixed>> */

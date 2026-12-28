@@ -67,21 +67,33 @@ class ActionsResolver
     /** Whether the checkbox rules let the user select the row. Null when there is no such rule. */
     public function canSelect(object $row): ?bool
     {
-        $selectable = null;
+        // A row of the page brings its rules: fields() may have changed the values they were evaluated on.
+        $rules = data_get($row, '__turbine_rules') ?? $this->context->prepareActionRulesForRows($row);
 
-        foreach ($this->rules($row) as $rule) {
-            if ($rule->forAction !== RuleManager::TYPE_CHECKBOX) {
-                continue;
-            }
+        return collect((array) $rules)->contains('forAction', RuleManager::TYPE_CHECKBOX)
+            ? $this->isRowSelectable(['__turbine_rules' => $rules], RuleManager::TYPE_CHECKBOX)
+            : null;
+    }
 
-            $selectable ??= true;
+    /**
+     * The rules of one record, in the shape isRowSelectable() and EditCell read.
+     *
+     * @return list<array{forAction: string, apply: bool, hide: bool, disable: bool, editOnClickVisibility: mixed, fieldHideEditOnClick: bool}>
+     */
+    public function evaluateRules(object $record): array
+    {
+        return array_map(function (BaseRule $rule) use ($record): array {
+            $apply = $this->conditionPasses($rule, $record);
 
-            if ($this->conditionPasses($rule, $row)) {
-                $selectable = ! (data_get($rule->rule, 'hide') || data_get($rule->rule, 'disable'));
-            }
-        }
-
-        return $selectable;
+            return [
+                'forAction' => $rule->forAction,
+                'apply' => $apply,
+                'hide' => $apply && (bool) data_get($rule->rule, 'hide'),
+                'disable' => $apply && (bool) data_get($rule->rule, 'disable'),
+                'editOnClickVisibility' => $apply ? data_get($rule->rule, 'editOnClickVisibility') : null,
+                'fieldHideEditOnClick' => $apply && (bool) data_get($rule->rule, 'fieldHideEditOnClick'),
+            ];
+        }, $this->rules($record));
     }
 
     public function isRowSelectable(mixed $row, string $forAction = 'checkbox'): bool

@@ -4,6 +4,7 @@ namespace PowerComponents\Turbine\Tests\Feature;
 
 use PowerComponents\Turbine\{Column, Fields};
 use PowerComponents\Turbine\Commands\{EditCell, EditCellResult};
+use PowerComponents\Turbine\Components\Rules\{BaseRule, RuleEditOnClick, RuleRows};
 use PowerComponents\Turbine\Support\State\{ArrayGridContext, State};
 use PowerComponents\Turbine\Tests\Fixtures\Models\Dish;
 
@@ -97,3 +98,27 @@ it('supports saveUsing and collection datasources in EditCell', function () {
         ->and($result->refreshRow)->toBeTrue()
         ->and($saved)->toBe([1, 'Beta']);
 });
+
+it('does not save a cell that a rule locks', function (BaseRule $rule) {
+    $column = Column::make('Name', 'name');
+    $column->pluginData['inlineEdit'] = ['editor' => 'text'];
+
+    $context = new ArrayGridContext(
+        state: State::fromArray(['primaryKey' => 'id', 'tableName' => 'dishes']),
+        datasourceResolver: fn () => Dish::query(),
+        fields: (new Fields())->add('id')->add('name', fn (Dish $dish): string => strtoupper($dish->name)),
+        columns: [$column],
+        actionRulesResolver: fn () => [$rule],
+    );
+
+    $locked = EditCell::make()->execute($context, 'name', 4, 'Calzone');
+    $open = EditCell::make()->execute($context, 'name', 1, 'Sashimi');
+
+    expect($locked->ok)->toBeFalse()
+        ->and($locked->error)->toBe('This row cannot be edited.')
+        ->and($open->ok)->toBeTrue()
+        ->and(Dish::query()->findMany([1, 4])->pluck('name')->all())->toBe(['Sashimi', 'Pizza']);
+})->with([
+    'the column' => [fn () => (new RuleEditOnClick('name'))->when(fn (Dish $dish) => $dish->name === 'Pizza')->disable()],
+    'the whole row' => [fn () => (new RuleRows())->unless(fn (Dish $dish) => $dish->name !== 'Pizza')->disableEditOnClick()],
+]);
