@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use LogicException;
-use PowerComponents\Turbine\DataSource\{DataTransformer, ProcessDataSource};
+use PowerComponents\Turbine\DataSource\ProcessDataSource;
 use PowerComponents\Turbine\Support\Actions\ActionsResolver;
 use PowerComponents\Turbine\Support\State\ArrayGridContext;
 use PowerComponents\Turbine\Turbine;
@@ -73,18 +73,13 @@ final class Selection
      */
     private static function blockedKeys(ArrayGridContext $context, EloquentBuilder|QueryBuilder $query, string $column): array
     {
-        $transformer = new DataTransformer($context);
         $resolver = new ActionsResolver($context);
         $blocked = [];
 
         foreach ((clone $query)->orderBy($column)->lazy() as $row) {
             $key = data_get($row, $context->state()->primaryKey);
 
-            // The rules get the row as the page shows it.
-            /** @var object $shown */
-            $shown = $transformer->transformForExport([$row])->first();
-
-            if ((is_int($key) || is_string($key)) && $resolver->canSelect($shown) === false) {
+            if ((is_int($key) || is_string($key)) && $resolver->canSelect($row) === false) {
                 $blocked[] = $key;
             }
         }

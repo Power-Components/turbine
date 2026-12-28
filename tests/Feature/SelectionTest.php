@@ -3,7 +3,9 @@
 namespace PowerComponents\Turbine\Tests\Feature;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use PowerComponents\Turbine\{Button, Column, Fields, GridDefinition, Turbine};
@@ -40,6 +42,19 @@ class SelectableDishes extends GridDefinition
     public function bulkActions(): array
     {
         return [Button::add('delete')->slot('Delete')];
+    }
+}
+
+class DishWithTwin extends Dish
+{
+    public function twin(): HasOne
+    {
+        return $this->hasOne(Dish::class, 'id', 'id');
+    }
+
+    public function getLabelAttribute(): string
+    {
+        return 'from the model';
     }
 }
 
@@ -159,6 +174,46 @@ it('acts on the selected rows of every part of a UNION', function () {
 it('leaves out the rows a checkbox rule blocks, also when the request names them', function () {
     expect(selectedIds(new GuardedDishes(), ['*']))->toBe([1, 2, 3])
         ->and(selectedIds(new GuardedDishes(), [3, 4, 5]))->toBe([3]);
+});
+
+it('gives the rules the record as the datasource has it, whatever fields() shows', function (\Closure $datasource) {
+    $grid = fn (): Turbine => selectionTurbine($datasource)
+        ->fields((new Fields())->add('id')->add('name', fn (object $row): string => strtoupper($row->name)))
+        ->bulkActions([Button::add('delete')])
+        ->actionRules(fn () => [
+            (new RuleCheckbox())->when(fn (object $row) => $row->name === 'Pizza')->hide(),
+            // `price` is not in fields().
+            (new RuleCheckbox())->when(fn (object $row) => (float) $row->price === 10.0)->disable(),
+        ]);
+
+    $blocked = Dish::query()->where('name', 'Pizza')->orWhere('price', 10)->orderBy('id')->pluck('id')->all();
+
+    expect($blocked)->toContain(4)
+        ->and($grid()->toArray()['unselectable'])->toBe($blocked)
+        ->and($grid()->toArray()['data'][3]['name'])->toBe('PIZZA');
+
+    if (! $datasource() instanceof Collection) {
+        expect(selectedIds($grid(), ['*']))->toBe(array_values(array_diff([1, 2, 3, 4, 5], $blocked)));
+    }
+})->with([
+    'Eloquent' => [fn () => Dish::query()],
+    'query builder' => [fn () => DB::table('dishes')],
+    'collection' => [fn () => DB::table('dishes')->get()],
+]);
+
+it('keeps the relations and accessors of the model in the rules', function () {
+    $grid = selectionTurbine(fn () => DishWithTwin::query())
+        ->fields((new Fields())
+            ->add('id')
+            ->add('twin', fn (DishWithTwin $dish): string => $dish->twin->name)
+            ->add('label', fn (): string => 'from fields()')
+            ->add('added', fn (): string => 'from fields()'))
+        ->bulkActions([Button::add('delete')])
+        ->actionRules(fn () => [(new RuleCheckbox())->when(
+            fn (DishWithTwin $dish) => $dish->twin->id === 4 && $dish->label === 'from the model' && $dish->added === 'from fields()',
+        )->hide()]);
+
+    expect($grid->toArray()['unselectable'])->toBe([4]);
 });
 
 it('evaluates the rules only on the rows in question, and reads no row without them', function () {

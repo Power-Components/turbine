@@ -100,6 +100,17 @@ it('streams formatted rows and strips HTML tags when requested', function () {
         ->and($rowsStripped[1][0])->toBe("'=Formula");
 });
 
+it('runs fields() once on the rows of a collection', function () {
+    $context = new ArrayGridContext(
+        state: new State(),
+        datasourceResolver: fn () => collect([['id' => 1, 'price' => 10, 'currency' => 'BRL']]),
+        fields: (new Fields())->add('id')->add('price', fn (object $row): string => "{$row->price} {$row->currency}"),
+        columns: [Column::make('Price', 'price')],
+    );
+
+    expect((new ExportEngine())->prepareDataset($context, [])->pluck('price')->all())->toBe(['10 BRL']);
+});
+
 it('builds CSV file using export engine', function () {
     $engine = new ExportEngine();
 
