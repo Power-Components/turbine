@@ -40,11 +40,11 @@ final class GlobalSearch
                 $value = data_get($row, $field);
 
                 /** @var string $search */
-                $search = trim(strtolower(htmlspecialchars($term, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+                $search = trim(mb_strtolower($term));
 
                 $search = $this->getBeforeSearchMethod($field, $search);
 
-                return Str::contains(strtolower($value), strtolower(strval($search)));
+                return Str::contains(mb_strtolower(strval($value)), mb_strtolower(strval($search)));
             });
         });
 

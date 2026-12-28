@@ -5,7 +5,8 @@ namespace PowerComponents\Turbine\DataSource\Support;
 use Exception;
 use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model};
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\{Builder as QueryBuilder, Expression};
+use Illuminate\Database\SQLiteConnection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\{DB, Schema};
 
@@ -63,6 +64,26 @@ class Sql
         ];
 
         return $likeSyntax[$driverName] ?? 'LIKE';
+    }
+
+    /**
+     * The pattern of a LIKE whose wildcards were escaped with a backslash. SQLite only reads the backslash
+     * when an ESCAPE clause names it, so there the pattern goes in the SQL, quoted by the driver.
+     *
+     * @param  EloquentBuilder<Model>|QueryBuilder  $query
+     */
+    public static function likeValue(EloquentBuilder|QueryBuilder $query, string $pattern): string|Expression // @phpstan-ignore missingType.generics
+    {
+        $connection = $query->getConnection();
+
+        if (! str_contains($pattern, '\\') || ! $connection instanceof SQLiteConnection) {
+            return $pattern;
+        }
+
+        // The driver refuses to quote a null byte or broken UTF-8.
+        $pattern = mb_scrub(str_replace("\0", '', $pattern), 'UTF-8');
+
+        return new Expression($connection->escape($pattern).' escape char(92)'); // @phpstan-ignore argument.type
     }
 
     private static function sanitizeIdentifier(string $identifier): string

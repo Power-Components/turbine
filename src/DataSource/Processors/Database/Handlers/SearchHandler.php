@@ -30,7 +30,12 @@ class SearchHandler implements SearchHandlerContract
             return $query;
         }
 
-        $search = addcslashes(trim(strtolower(htmlspecialchars($searchTerm, ENT_QUOTES | ENT_HTML5, 'UTF-8'))), '\\%_');
+        $search = addcslashes(trim(strtolower($searchTerm)), '\\%_');
+
+        if ($search === '') {
+            return $query;
+        }
+
         $hasRelationSearch = count($this->component->relationSearch()) && $query instanceof EloquentBuilder;
 
         $query->where(function (EloquentBuilder|QueryBuilder $subQuery) use ($query, $search, $hasRelationSearch) {
@@ -42,21 +47,25 @@ class SearchHandler implements SearchHandlerContract
             // client snapshot, so it cannot be trusted as the search surface.
             // Derive the searchable fields from the server-declared columns()
             // method instead (mirrors GlobalSearch and the FilterHandler guard).
-            collect(ColumnDefinition::fromList($this->component->declaredColumns()))
+            $searchable = collect(ColumnDefinition::fromList($this->component->declaredColumns()))
                 ->filter(fn (ColumnDefinition $column): bool => $column->searchable)
                 ->each(function (ColumnDefinition $column) use ($query, $subQuery, $search, $columnList, $hasRelationSearch) {
                     $field = $column->dataFieldOrField();
                     [$table, $field] = $this->splitField($query, $field);
                     $search = $this->getBeforeSearchMethod($field, $search);
 
+                    if (blank($search)) {
+                        return;
+                    }
+
                     if (empty($table)) {
-                        $subQuery->orWhere($field, Sql::like($subQuery), '%'.($search ?? '').'%');
+                        $this->whereContains($subQuery, $field, $search, 'or');
 
                         return;
                     }
 
                     if (isset($columnList[$field]) || ! $hasRelationSearch) {
-                        $subQuery->orWhere($table.'.'.$field, Sql::like($subQuery), '%'.($search ?? '').'%');
+                        $this->whereContains($subQuery, $table.'.'.$field, $search, 'or');
                     }
                 });
 
@@ -67,6 +76,11 @@ class SearchHandler implements SearchHandlerContract
             }
 
             (new ColumnRawQueries($this->component))->apply($subQuery, fn (string $method): bool => str_starts_with($method, 'orWhere'));
+
+            // beforeSearch() left no column to look in, so nothing matches. An empty group would match every row.
+            if (($hasRelationSearch || $searchable->isNotEmpty()) && Sql::baseQuery($subQuery)->wheres === []) {
+                $subQuery->whereRaw('1 = 0');
+            }
         });
 
         return $query;
@@ -85,10 +99,7 @@ class SearchHandler implements SearchHandlerContract
                 continue;
             }
 
-            $group->orWhereHas($table, function (EloquentBuilder $subQuery) use ($columns, $search) {
-                $search = $this->getBeforeSearchMethod($columns, $search);
-                $subQuery->when($search, fn ($q) => $q->where($columns, Sql::like($q), '%'.$search.'%'));
-            });
+            $this->orWhereRelationContains($group, $table, $columns, $search);
         }
     }
 
@@ -100,46 +111,71 @@ class SearchHandler implements SearchHandlerContract
     protected function filterNestedRelation(EloquentBuilder $group, EloquentBuilder $root, string $table, array $columns, string $search): void
     {
         foreach ($columns as $nestedTable => $nestedColumns) {
-            if (is_array($nestedColumns)) {
-                try {
-                    /** @var string $nestedTable */
-                    if ($group->getRelation($nestedTable) != '') {
-                        $nestedTableWithDot = $table.'.'.$nestedTable;
-                        $group->orWhereHas($nestedTableWithDot, function (EloquentBuilder $subQuery) use ($nestedColumns, $search) {
-                            foreach ($nestedColumns as $nestedColumn) {
-                                /** @var string $nestedColumn */
-                                $search = $this->getBeforeSearchMethod($nestedColumn, $search);
-                                $subQuery->when($search, fn ($q) => $q->where($nestedColumn, Sql::like($q), '%'.$search.'%'));
-                            }
-                        });
-                    }
-                } catch (RelationNotFoundException) {
-                    /** @var JoinClause[] $joins */
-                    $joins = $root->getQuery()->joins ?? [];
-                    $tableExists = collect($joins)->pluck('table')->contains($nestedTable);
-
-                    if (! $tableExists) {
-                        $root->leftJoin($nestedTable, "$table.".$nestedTable.'_id', '=', "$nestedTable.id");
-                    }
-
-                    $group->orWhere(function (EloquentBuilder $subQuery) use ($nestedTable, $nestedColumns, $search) {
-                        foreach ($nestedColumns as $nestedColumn) {
-                            /** @var string $nestedColumn */
-                            $search = $this->getBeforeSearchMethod($nestedColumn, $search);
-                            $subQuery->when($search, fn ($q) => $q->where($nestedTable.'.'.$nestedColumn, Sql::like($q), '%'.($search ?? '').'%'));
-                        }
-                    });
-                }
+            if (! is_array($nestedColumns)) {
+                /** @var string $nestedColumns */
+                $this->orWhereRelationContains($group, $table, $nestedColumns, $search);
 
                 continue;
             }
 
-            $group->orWhereHas($table, function (EloquentBuilder $subQuery) use ($nestedColumns, $search) {
-                /** @var string $nestedColumns */
-                $search = $this->getBeforeSearchMethod($nestedColumns, $search);
-                $subQuery->when($search, fn ($q) => $q->where($nestedColumns, Sql::like($q), '%'.$search.'%'));
-            });
+            /** @var string $nestedTable */
+            if ($this->isRelationPath($group, "$table.$nestedTable")) {
+                $this->filterNestedRelation($group, $root, "$table.$nestedTable", $nestedColumns, $search);
+
+                continue;
+            }
+
+            /** @var JoinClause[] $joins */
+            $joins = $root->getQuery()->joins ?? [];
+            $tableExists = collect($joins)->pluck('table')->contains($nestedTable);
+
+            if (! $tableExists) {
+                $root->leftJoin($nestedTable, "$table.".$nestedTable.'_id', '=', "$nestedTable.id");
+            }
+
+            foreach ($nestedColumns as $nestedColumn) {
+                /** @var string $nestedColumn */
+                $term = $this->getBeforeSearchMethod($nestedColumn, $search);
+
+                if (filled($term)) {
+                    $this->whereContains($group, $nestedTable.'.'.$nestedColumn, $term, 'or');
+                }
+            }
         }
+    }
+
+    /** @param  EloquentBuilder<Model>  $group */
+    private function orWhereRelationContains(EloquentBuilder $group, string $relation, string $column, string $search): void
+    {
+        $search = $this->getBeforeSearchMethod($column, $search);
+
+        if (filled($search)) {
+            $group->orWhereHas($relation, fn (EloquentBuilder $related) => $this->whereContains($related, $column, $search));
+        }
+    }
+
+    /** @param  EloquentBuilder<Model>|QueryBuilder  $query */
+    private function whereContains(EloquentBuilder|QueryBuilder $query, string $column, string $search, string $boolean = 'and'): void
+    {
+        $query->where($column, Sql::like($query), Sql::likeValue($query, "%$search%"), $boolean);
+    }
+
+    /**
+     * Whether every step of a dotted path is a relation of the model the step before leads to.
+     *
+     * @param  EloquentBuilder<Model>  $query
+     */
+    private function isRelationPath(EloquentBuilder $query, string $path): bool
+    {
+        try {
+            foreach (explode('.', $path) as $relation) {
+                $query = $query->getRelation($relation)->getRelated()->newModelQuery();
+            }
+        } catch (RelationNotFoundException) {
+            return false;
+        }
+
+        return true;
     }
 
     /** @param  EloquentBuilder<Model>|QueryBuilder  $query
