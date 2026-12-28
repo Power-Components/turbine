@@ -129,9 +129,8 @@ class ExportEngine
                 $collection = $collection->whereIn($primaryKey, $filtered)->values();
             }
 
-            $dataTransformer = new DataTransformer($context);
-
-            return $dataTransformer->transform($collection)->collection;
+            // get() already ran fields(): a second time, they and the rules would read what the first one returned.
+            return $collection;
         }
 
         $currentTable = $context->getCurrentTable() ?: $state->tableName;
