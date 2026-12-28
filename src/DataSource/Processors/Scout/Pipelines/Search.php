@@ -4,7 +4,6 @@ namespace PowerComponents\Turbine\DataSource\Processors\Scout\Pipelines;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\{Str, Stringable};
 use Laravel\Scout\Builder as ScoutBuilder;
 use PowerComponents\Turbine\Contracts\Context;
 
@@ -22,12 +21,8 @@ final class Search
             return $next($builder);
         }
 
-        $builder->query = Str::of($builder->query)
-            ->when(
-                $search,
-                fn (Stringable $self) => $self->prepend($search.',')
-            )
-            ->toString();
+        // Engines that compare the text as it is, like `database`, would look for a trailing comma.
+        $builder->query = filled($builder->query) ? $search.','.$builder->query : $search;
 
         return $next($builder);
     }
