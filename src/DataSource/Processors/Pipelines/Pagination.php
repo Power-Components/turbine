@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\{Builder as EloquentBuilder, Model};
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\{CursorPaginator, LengthAwarePaginator, Paginator};
 use Laravel\Scout\Builder as ScoutBuilder;
+use Laravel\Scout\Contracts\{PaginatesEloquentModels, PaginatesEloquentModelsUsingDatabase};
+use Laravel\Scout\Engines\Engine;
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\Support\{CountWithoutUnusedJoins, Sql};
 use PowerComponents\Turbine\Support\FrozenCursorPaginator;
@@ -39,7 +41,7 @@ class Pagination
                 $recordCount == 'min' => 'simplePaginate',
                 ($paginateRaw && $recordCount == 'min') => 'simplePaginateRaw', // @phpstan-ignore-line
                 $paginateRaw => 'paginateRaw',
-                default => 'paginateSafe',
+                default => 'paginate',
             };
         } else {
             $paginate = match (true) {
@@ -66,10 +68,10 @@ class Pagination
 
         /** @var mixed $query */
         if ($perPage > 0) {
-            return $query->$paginate($perPage, pageName: $pageName); // @phpstan-ignore-line
+            return $this->paginate($query, $paginate, $perPage, $pageName);
         }
 
-        $count = $query->count(); // @phpstan-ignore-line
+        $count = $query instanceof ScoutBuilder ? $this->countHits($query) : $query->count(); // @phpstan-ignore-line
 
         $this->component->resetToFirstPage($pageName);
 
@@ -78,7 +80,54 @@ class Pagination
             $targetPerPage = $maxPerPage;
         }
 
-        return $query->$paginate($targetPerPage, pageName: $pageName); // @phpstan-ignore-line
+        return $this->paginate($query, $paginate, $targetPerPage, $pageName);
+    }
+
+    /**
+     * With `query()`, Scout's paginate() totals only the rows that callback keeps, while the engine still pages
+     * over everything it found: the rows on the last pages can't be reached. Use the total of the engine there.
+     *
+     * @return LengthAwarePaginator<int, mixed>|Paginator<int, mixed>
+     */
+    private function paginate(mixed $query, string $method, int $perPage, string $pageName): LengthAwarePaginator|Paginator
+    {
+        /** @var Engine|null $engine */
+        $engine = $method === 'paginate' && $query instanceof ScoutBuilder && $query->queryCallback
+            ? $query->model->searchableUsing() // @phpstan-ignore-line
+            : null;
+
+        // These engines run `query()` in their own SQL, so their total is already right.
+        if ($engine === null || $engine instanceof PaginatesEloquentModels || $engine instanceof PaginatesEloquentModelsUsingDatabase) {
+            return $query->$method($perPage, pageName: $pageName); // @phpstan-ignore-line
+        }
+
+        /** @var ScoutBuilder<Model> $query */
+        $page = Paginator::resolveCurrentPage($pageName);
+        $results = $engine->paginate($query, $perPage, $page);
+        $models = $engine->map($query, $query->applyAfterRawSearchCallback($results), $query->model);
+
+        /** @var LengthAwarePaginator<int, mixed> $paginator */
+        $paginator = new LengthAwarePaginator($models, $engine->getTotalCount($results), $perPage, $page, [
+            'path' => Paginator::resolveCurrentPath(),
+            'pageName' => $pageName,
+        ]);
+
+        return $paginator->appends('query', $query->query);
+    }
+
+    /**
+     * Scout builders have no count(). The total comes from the engine, because the one of Scout's own
+     * paginators leaves out what `query()` drops, and a page of that size would miss rows.
+     *
+     * @param  ScoutBuilder<Model>  $query
+     */
+    private function countHits(ScoutBuilder $query): int
+    {
+        /** @var Engine $engine */
+        $engine = $query->model->searchableUsing(); // @phpstan-ignore-line
+        $results = $engine->paginate($query, 1, 1);
+
+        return $results instanceof LengthAwarePaginator ? $results->total() : $engine->getTotalCount($results);
     }
 
     /**
