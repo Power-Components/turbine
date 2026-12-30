@@ -3,9 +3,10 @@
 namespace PowerComponents\Turbine\DataSource\Processors\Scout\Pipelines;
 
 use Closure;
+use Composer\InstalledVersions;
 use Illuminate\Database\Eloquent\Model;
 use Laravel\Scout\Builder as ScoutBuilder;
-use Laravel\Scout\Engines\TypesenseEngine;
+use Laravel\Scout\Engines\{MeilisearchEngine, TypesenseEngine};
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\Support\FilterBag;
 
@@ -44,14 +45,19 @@ final class Filters
                 continue;
             }
 
-            $builder->where(FilterBag::sqlField($filter, $bagKey), $this->quoted($builder, $record['value'] ?? null));
+            $field = FilterBag::sqlField($filter, $bagKey);
+
+            // Scout 10 keeps one condition per field.
+            if (! array_key_exists($field, $builder->wheres)) {
+                $builder->where($field, $this->quoted($builder, $record['value'] ?? null));
+            }
         }
 
         return $next($builder);
     }
 
     /**
-     * Typesense expects free text between backticks.
+     * The value as the filter syntax of the engine expects it.
      *
      * @param  ScoutBuilder<Model>  $builder
      */
@@ -63,10 +69,19 @@ final class Filters
 
         $engine = method_exists($builder->model, 'searchableUsing') ? $builder->model->searchableUsing() : null;
 
-        if (! $engine instanceof TypesenseEngine || ! is_string($value) || preg_match('/^[\w.\-]+$/D', $value)) {
-            return $value;
-        }
+        return match (true) {
+            ! is_string($value) => $value,
+            $engine instanceof TypesenseEngine && ! preg_match('/^[\w.\-]+$/D', $value) => '`'.str_replace('`', '', $value).'`',
+            $engine instanceof MeilisearchEngine && ! self::scoutQuotesMeilisearch() => addcslashes($value, '"\\'),
+            default => $value,
+        };
+    }
 
-        return '`'.str_replace('`', '', $value).'`';
+    private static function scoutQuotesMeilisearch(): bool
+    {
+        $version = (string) InstalledVersions::getVersion('laravel/scout');
+
+        return version_compare($version, '11.8', '>=')
+            || (version_compare($version, '10.23.1', '>=') && version_compare($version, '11', '<'));
     }
 }

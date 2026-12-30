@@ -2,7 +2,7 @@
 
 use Illuminate\Database\Eloquent\Model;
 use Laravel\Scout\{Builder as ScoutBuilder, Searchable};
-use Laravel\Scout\Engines\{Engine, NullEngine, TypesenseEngine};
+use Laravel\Scout\Engines\{Engine, MeilisearchEngine, NullEngine, TypesenseEngine};
 use PowerComponents\Turbine\Components\Filters\FilterInputText;
 use PowerComponents\Turbine\DataSource\Processors\Scout\Pipelines\Filters;
 
@@ -40,3 +40,33 @@ it('sends filter values in the form the engine expects', function (string $engin
     'Typesense, text with a backtick' => [TypesenseEngine::class, 'Pastel ` Nata', '`Pastel  Nata`'],
     'other engine' => [NullEngine::class, 'Pastel de Nata (2)', 'Pastel de Nata (2)'],
 ]);
+
+it('sends filter values to Meilisearch', function () {
+    ScoutFilterDish::$engine = MeilisearchEngine::class;
+
+    $context = turbineContext(
+        ['filters' => ['name' => ['type' => 'input_text', 'value' => 'Pastel "de" \\ Nata']]],
+        filters: [new FilterInputText('name')],
+    );
+
+    $builder = (new Filters($context))
+        ->handle(new ScoutBuilder(new ScoutFilterDish(), ''), fn (ScoutBuilder $builder) => $builder);
+
+    $filter = (new ReflectionMethod(MeilisearchEngine::class, 'filters'))->invoke($builder->model->searchableUsing(), $builder);
+
+    expect($filter)->toBe('name="Pastel \"de\" \\\\ Nata"');
+});
+
+it('builds the conditions of the search', function () {
+    ScoutFilterDish::$engine = NullEngine::class;
+
+    $context = turbineContext(
+        ['filters' => ['name' => ['type' => 'input_text', 'value' => 'Pizza']]],
+        filters: [new FilterInputText('name')],
+    );
+
+    $builder = new ScoutBuilder(new ScoutFilterDish(), '');
+    $builder->wheres = ['name' => 'Sushi'];
+
+    expect((new Filters($context))->handle($builder, fn (ScoutBuilder $builder) => $builder)->wheres)->toBe(['name' => 'Sushi']);
+});
