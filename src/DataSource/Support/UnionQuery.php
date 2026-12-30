@@ -197,22 +197,43 @@ final class UnionQuery extends QueryBuilder
         });
     }
 
-    /** @return array<string, array{column: ?string, model: ?Model}> */
-    private function tables(): array
+    /** Whether the key of the model is the column that every part returns with its name. */
+    public function selectsKeyOf(Model $model): bool
     {
+        $key = $model->getKeyName();
+
+        return ($this->tables($key)[$model->getTable()]['column'] ?? null) === $key;
+    }
+
+    /** @return array<string, array{column: ?string, model: ?Model}> */
+    private function tables(?string $key = null): array
+    {
+        $key ??= $this->key;
         $tables = [];
 
         if ($this->union !== null) {
-            $position = array_search($this->key, array_keys(self::outputs($this->union)), true);
+            $names = array_keys(self::outputs($this->union));
+            $star = array_search('*', $names, true);
 
-            self::mapParts($this->union, function (EloquentBuilder|QueryBuilder $part) use (&$tables, $position): void {
+            // A later part is read by position, so the columns behind a `*` must be counted.
+            if ($star !== false && ($table = self::tableOf($this->union)) !== null) {
+                $connection = $this->connection instanceof Connection ? $this->connection->getName() : null;
+                array_splice($names, $star, 1, SchemaInspector::columnListing($table, $connection));
+            }
+
+            $position = array_search($key, $names, true);
+
+            self::mapParts($this->union, function (EloquentBuilder|QueryBuilder $part) use (&$tables, $key, $position): void {
                 $outputs = self::outputs($part);
-                $source = $position === false || isset($outputs['*']) ? $this->key : (array_values($outputs)[$position] ?? null);
+                $source = $position === false || isset($outputs['*']) ? $key : (array_values($outputs)[$position] ?? null);
                 $qualifier = $source !== null && str_contains($source, '.') ? Str::beforeLast($source, '.') : null;
                 $isOwn = $source !== null && ($qualifier === null || $qualifier === Sql::tableName($part));
 
-                $tables[(string) self::tableOf($part)] = [
-                    'column' => $isOwn ? Str::afterLast($source, '.') : null,
+                $table = (string) self::tableOf($part);
+                $column = $isOwn ? Str::afterLast($source, '.') : null;
+
+                $tables[$table] = [
+                    'column' => ! isset($tables[$table]) || $tables[$table]['column'] === $column ? $column : null,
                     'model' => $part instanceof EloquentBuilder ? $part->getModel() : null,
                 ];
             });

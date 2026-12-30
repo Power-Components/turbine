@@ -96,12 +96,13 @@ class CsvExporter implements ExportDriverInterface
 
         /** @var array<int|string, bool|float|int|string|null> $headerRow */
         $headerRow = (array) $headers;
-        fputcsv($file, $headerRow, $separator, $delimiter);
+        // Empty escape: the enclosure is always doubled, as OpenSpout does.
+        fputcsv($file, $headerRow, $separator, $delimiter, '');
 
         foreach ($rows as $row) {
             /** @var array<int|string, bool|float|int|string|null> $dataRow */
             $dataRow = (array) $row;
-            fputcsv($file, $dataRow, $separator, $delimiter);
+            fputcsv($file, $dataRow, $separator, $delimiter, '');
         }
 
         fclose($file);

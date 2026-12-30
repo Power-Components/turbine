@@ -13,7 +13,7 @@ use PowerComponents\Turbine\{Column, Turbine};
 use PowerComponents\Turbine\Contracts\Context;
 use PowerComponents\Turbine\DataSource\ProcessDataSource;
 use PowerComponents\Turbine\DataSource\Processors\Database\Pipelines\SoftDeletes;
-use PowerComponents\Turbine\DataSource\Support\Sql;
+use PowerComponents\Turbine\DataSource\Support\{Sql, UnionQuery};
 use stdClass;
 use Stringable;
 
@@ -38,7 +38,8 @@ final class EditCell
         }
 
         /** @var string $field */
-        $record = $this->scopedRecord($context, (string) $id);
+        $query = $this->scopedQuery($context);
+        $record = $this->scopedRecord($context, $query, (string) $id);
 
         if (! is_object($record) && ! is_array($record)) {
             return EditCellResult::rejected((string) __('This row cannot be edited.'));
@@ -48,7 +49,13 @@ final class EditCell
 
         if ($record instanceof Model) {
             // Reload by key: a joined datasource may have filled the scoped model with another table's columns.
-            $record = $record->newQuery()->whereKey($id)->first() ?? $record;
+            // The datasource already returned the row, so the scopes of the model do not apply again.
+            $key = $this->modelKey($context, $query, $record, (string) $id);
+            $record = $key === null ? null : $record->newQueryWithoutScopes()->whereKey($key)->first();
+
+            if ($record === null) {
+                return EditCellResult::rejected((string) __('This row cannot be edited.'));
+            }
         }
 
         if (! $this->canInlineEdit($column, $rulesRow, $record)) {
@@ -126,33 +133,74 @@ final class EditCell
         return null;
     }
 
+    private function scopedQuery(Context $context): mixed
+    {
+        $datasource = ProcessDataSource::make($context)->resolveDatasource();
+        $query = Turbine::applyTransformQuery($context, is_array($datasource) ? collect($datasource) : $datasource);
+
+        return $query instanceof EloquentBuilder || $query instanceof QueryBuilder
+            ? app(Pipeline::class)->send($query)->through([new SoftDeletes($context)])->thenReturn()
+            : $query;
+    }
+
     /**
      * @return array<mixed>|object|null
      */
-    private function scopedRecord(Context $context, string $id): array|object|null
+    private function scopedRecord(Context $context, mixed $query, string $id): array|object|null
     {
         if ($id === '' || str_contains($id, '.') || str_contains($id, '*')) {
             return null;
         }
 
-        $datasource = ProcessDataSource::make($context)->resolveDatasource();
-        $query = Turbine::applyTransformQuery($context, is_array($datasource) ? collect($datasource) : $datasource);
-
         if ($query instanceof Collection) {
-            $row = $query->first(function ($row) use ($context, $id) {
-                $key = data_get($row, $context->state()->realPrimaryKey());
-
-                return is_scalar($key) && (string) $key === $id;
-            });
+            $row = $query->first($this->hasKey($context, $id));
         } elseif ($query instanceof EloquentBuilder || $query instanceof QueryBuilder) {
             /** @var EloquentBuilder<Model>|QueryBuilder $query */
-            $query = app(Pipeline::class)->send($query)->through([new SoftDeletes($context)])->thenReturn();
             $row = Sql::findRow($query, $context->state()->primaryKey, $id);
         } else {
             return null;
         }
 
         return is_object($row) || is_array($row) ? $row : null;
+    }
+
+    /** The key of the model behind the row. Null when there is not exactly one. */
+    private function modelKey(Context $context, mixed $query, Model $record, string $id): mixed
+    {
+        $primaryKey = $context->state()->primaryKey;
+        $keyName = $record->getKeyName();
+        $isKey = in_array($primaryKey, [$keyName, $record->getQualifiedKeyName()], true);
+
+        if ($query instanceof EloquentBuilder && ! $query->getQuery() instanceof UnionQuery) {
+            // The query already has the condition on the row. A joined table can have a column with the name of the key.
+            $keys = $isKey ? collect([$id]) : $query->toBase()
+                ->cloneWithout(['columns', 'groups', 'havings', 'orders'])
+                ->cloneWithoutBindings(['select', 'groupBy', 'having', 'order'])
+                ->distinct()->limit(2)->pluck(Sql::tableName($query).'.'.$keyName);
+
+            return $keys->count() === 1 ? $keys->first() : null;
+        }
+
+        if ($query instanceof Collection) {
+            $rows = $query->filter($this->hasKey($context, $id));
+        } else {
+            /** @var EloquentBuilder<Model>|QueryBuilder $query */
+            $union = Sql::baseQuery($query);
+            $rows = $union instanceof UnionQuery && $union->selectsKeyOf($record) ? $query->get() : collect();
+        }
+
+        $keys = $rows->map(fn (mixed $row): mixed => $row instanceof Model ? $row->getRawOriginal($keyName) : data_get($row, $keyName))->unique();
+
+        return $keys->count() === 1 ? $keys->first() ?? ($isKey ? $id : null) : null;
+    }
+
+    private function hasKey(Context $context, string $id): Closure
+    {
+        return function (mixed $row) use ($context, $id): bool {
+            $key = data_get($row, $context->state()->realPrimaryKey());
+
+            return is_scalar($key) && (string) $key === $id;
+        };
     }
 
     /** @param  Column|array<string, mixed>|stdClass  $column */
